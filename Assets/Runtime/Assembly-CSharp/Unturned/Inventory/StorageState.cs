@@ -236,7 +236,7 @@ namespace SDG.Unturned
 			return state;
 		}
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
 			return FromLegacyState(state, byte.MaxValue);
 		}
@@ -299,7 +299,7 @@ namespace SDG.Unturned
 				}
 
 				IItemState itemState = ItemPakEx.CreateState(itemAsset);
-				itemState?.FromLegacyState(itemStateBytes);
+				itemState?.FromLegacyState(itemStateBytes.ToArray());
 				items.loadItem(x, y, rot, new Item(itemAsset, amount, quality, itemState));
 			}
 

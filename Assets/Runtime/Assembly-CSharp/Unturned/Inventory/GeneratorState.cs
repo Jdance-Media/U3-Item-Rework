@@ -59,15 +59,16 @@ namespace SDG.Unturned
 			return state;
 		}
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
-			if (state.Length < 3)
+			ReadOnlySpan<byte> span = state;
+			if (span.Length < 3)
 			{
 				return false;
 			}
 
-			powerEnabled = state[0] == 1;
-			fuelAmount = BinaryPrimitives.ReadUInt16LittleEndian(state[1..]);
+			powerEnabled = span[0] == 1;
+			fuelAmount = BinaryPrimitives.ReadUInt16LittleEndian(span[1..]);
 			return true;
 		}
 	}

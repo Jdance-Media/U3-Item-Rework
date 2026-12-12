@@ -198,26 +198,27 @@ namespace SDG.Unturned
 			return state;
 		}
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
-			if (state.Length < 18)
+			ReadOnlySpan<byte> span = state;
+			if (span.Length < 18)
 			{
 				return false;
 			}
 
-			sightRef = ItemStateLegacyUtil.ReadItemId<ItemSightAsset>(state);
-			tacticalRef = ItemStateLegacyUtil.ReadItemId<ItemTacticalAsset>(state[2..]);
-			gripRef = ItemStateLegacyUtil.ReadItemId<ItemGripAsset>(state[4..]);
-			barrelRef = ItemStateLegacyUtil.ReadItemId<ItemBarrelAsset>(state[6..]);
-			magazineRef = ItemStateLegacyUtil.ReadItemId<ItemMagazineAsset>(state[8..]);
-			ammo = state[10];
-			firemode = (EFiremode) state[11];
-			isTacticalActive = state[12] == 1;
-			sightQuality = state[13];
-			tacticalQuality = state[14];
-			gripQuality = state[15];
-			barrelQuality = state[16];
-			magazineQuality = state[17];
+			sightRef = ItemStateLegacyUtil.ReadItemId<ItemSightAsset>(span);
+			tacticalRef = ItemStateLegacyUtil.ReadItemId<ItemTacticalAsset>(span[2..]);
+			gripRef = ItemStateLegacyUtil.ReadItemId<ItemGripAsset>(span[4..]);
+			barrelRef = ItemStateLegacyUtil.ReadItemId<ItemBarrelAsset>(span[6..]);
+			magazineRef = ItemStateLegacyUtil.ReadItemId<ItemMagazineAsset>(span[8..]);
+			ammo = span[10];
+			firemode = (EFiremode) span[11];
+			isTacticalActive = span[12] == 1;
+			sightQuality = span[13];
+			tacticalQuality = span[14];
+			gripQuality = span[15];
+			barrelQuality = span[16];
+			magazineQuality = span[17];
 			return true;
 		}
 	}

@@ -43,14 +43,15 @@ namespace SDG.Unturned
 
 		public byte[] ToLegacyState() => new byte[] { ItemStateLegacyUtil.ToByte(isLit) };
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
-			if (state.IsEmpty)
+			ReadOnlySpan<byte> span = state;
+			if (span.IsEmpty)
 			{
 				return false;
 			}
 
-			isLit = state[0] == 1;
+			isLit = span[0] == 1;
 			return true;
 		}
 	}

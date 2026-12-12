@@ -18,6 +18,6 @@ namespace SDG.Unturned
 		void Read(River river);
 		void Write(River river);
 		byte[] ToLegacyState();
-		bool FromLegacyState(ReadOnlySpan<byte> state);
+		bool FromLegacyState(byte[] state);
 	}
 }

@@ -270,41 +270,42 @@ namespace SDG.Unturned
 			return state;
 		}
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
-			if (state.Length < 65)
+			ReadOnlySpan<byte> span = state;
+			if (span.Length < 65)
 			{
 				return false;
 			}
 
-			owner = ItemStateLegacyUtil.ReadSteamID(state);
-			group = ItemStateLegacyUtil.ReadSteamID(state[8..]);
+			owner = ItemStateLegacyUtil.ReadSteamID(span);
+			group = ItemStateLegacyUtil.ReadSteamID(span[8..]);
 
-			cosmeticShirt = BinaryPrimitives.ReadInt32LittleEndian(state[16..]);
-			cosmeticPants = BinaryPrimitives.ReadInt32LittleEndian(state[20..]);
-			cosmeticHat = BinaryPrimitives.ReadInt32LittleEndian(state[24..]);
-			cosmeticBackpack = BinaryPrimitives.ReadInt32LittleEndian(state[28..]);
-			cosmeticVest = BinaryPrimitives.ReadInt32LittleEndian(state[32..]);
-			cosmeticMask = BinaryPrimitives.ReadInt32LittleEndian(state[36..]);
-			cosmeticGlasses = BinaryPrimitives.ReadInt32LittleEndian(state[40..]);
+			cosmeticShirt = BinaryPrimitives.ReadInt32LittleEndian(span[16..]);
+			cosmeticPants = BinaryPrimitives.ReadInt32LittleEndian(span[20..]);
+			cosmeticHat = BinaryPrimitives.ReadInt32LittleEndian(span[24..]);
+			cosmeticBackpack = BinaryPrimitives.ReadInt32LittleEndian(span[28..]);
+			cosmeticVest = BinaryPrimitives.ReadInt32LittleEndian(span[32..]);
+			cosmeticMask = BinaryPrimitives.ReadInt32LittleEndian(span[36..]);
+			cosmeticGlasses = BinaryPrimitives.ReadInt32LittleEndian(span[40..]);
 
-			shirtRef = ItemStateLegacyUtil.ReadItemId<ItemShirtAsset>(state[44..]);
-			shirtQuality = state[46];
-			pantsRef = ItemStateLegacyUtil.ReadItemId<ItemPantsAsset>(state[47..]);
-			pantsQuality = state[49];
-			hatRef = ItemStateLegacyUtil.ReadItemId<ItemHatAsset>(state[50..]);
-			hatQuality = state[52];
-			backpackRef = ItemStateLegacyUtil.ReadItemId<ItemBackpackAsset>(state[53..]);
-			backpackQuality = state[55];
-			vestRef = ItemStateLegacyUtil.ReadItemId<ItemVestAsset>(state[56..]);
-			vestQuality = state[58];
-			maskRef = ItemStateLegacyUtil.ReadItemId<ItemMaskAsset>(state[59..]);
-			maskQuality = state[61];
-			glassesRef = ItemStateLegacyUtil.ReadItemId<ItemGlassesAsset>(state[62..]);
-			glassesQuality = state[64];
+			shirtRef = ItemStateLegacyUtil.ReadItemId<ItemShirtAsset>(span[44..]);
+			shirtQuality = span[46];
+			pantsRef = ItemStateLegacyUtil.ReadItemId<ItemPantsAsset>(span[47..]);
+			pantsQuality = span[49];
+			hatRef = ItemStateLegacyUtil.ReadItemId<ItemHatAsset>(span[50..]);
+			hatQuality = span[52];
+			backpackRef = ItemStateLegacyUtil.ReadItemId<ItemBackpackAsset>(span[53..]);
+			backpackQuality = span[55];
+			vestRef = ItemStateLegacyUtil.ReadItemId<ItemVestAsset>(span[56..]);
+			vestQuality = span[58];
+			maskRef = ItemStateLegacyUtil.ReadItemId<ItemMaskAsset>(span[59..]);
+			maskQuality = span[61];
+			glassesRef = ItemStateLegacyUtil.ReadItemId<ItemGlassesAsset>(span[62..]);
+			glassesQuality = span[64];
 
 			glassesState = new GlassesState();
-			ReadOnlySpan<byte> remaining = state[65..];
+			ReadOnlySpan<byte> remaining = span[65..];
 			for (int index = 0; index < 7; ++index)
 			{
 				if (!ItemStateLegacyUtil.TryReadBytes(ref remaining, out ReadOnlySpan<byte> clothingState))
@@ -314,7 +315,7 @@ namespace SDG.Unturned
 
 				if (index == 6)
 				{
-					glassesState.FromLegacyState(clothingState);
+					glassesState.FromLegacyState(clothingState.ToArray());
 				}
 			}
 

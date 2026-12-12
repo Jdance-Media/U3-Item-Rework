@@ -67,16 +67,17 @@ namespace SDG.Unturned
 			return state;
 		}
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
-			if (state.Length < 17)
+			ReadOnlySpan<byte> span = state;
+			if (span.Length < 17)
 			{
 				return false;
 			}
 
-			owner = ItemStateLegacyUtil.ReadSteamID(state);
-			group = ItemStateLegacyUtil.ReadSteamID(state[8..]);
-			isOpen = state[16] == 1;
+			owner = ItemStateLegacyUtil.ReadSteamID(span);
+			group = ItemStateLegacyUtil.ReadSteamID(span[8..]);
+			isOpen = span[16] == 1;
 			return true;
 		}
 	}

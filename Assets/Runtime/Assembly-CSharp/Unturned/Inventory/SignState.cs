@@ -70,17 +70,18 @@ namespace SDG.Unturned
 			return state;
 		}
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
-			if (state.Length < 17)
+			ReadOnlySpan<byte> span = state;
+			if (span.Length < 17)
 			{
 				return false;
 			}
 
-			owner = ItemStateLegacyUtil.ReadSteamID(state);
-			group = ItemStateLegacyUtil.ReadSteamID(state[8..]);
+			owner = ItemStateLegacyUtil.ReadSteamID(span);
+			group = ItemStateLegacyUtil.ReadSteamID(span[8..]);
 
-			ReadOnlySpan<byte> remaining = state[16..];
+			ReadOnlySpan<byte> remaining = span[16..];
 			if (!ItemStateLegacyUtil.TryReadBytes(ref remaining, out ReadOnlySpan<byte> textBytes))
 			{
 				return false;

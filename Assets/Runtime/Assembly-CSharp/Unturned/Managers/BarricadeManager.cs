@@ -2757,7 +2757,7 @@ namespace SDG.Unturned
 					barricade.serversideData.barricade.itemState = barricade.asset.GetState();
 				}
 
-				barricade.serversideData.barricade.itemState?.FromLegacyState(new System.ReadOnlySpan<byte>(state, 0, size));
+				barricade.serversideData.barricade.itemState?.FromLegacyState(barricade.serversideData.barricade.state);
 
 				if (shouldReplicate)
 				{

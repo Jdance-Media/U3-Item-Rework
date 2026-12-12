@@ -43,14 +43,15 @@ namespace SDG.Unturned
 
 		public byte[] ToLegacyState() => new byte[] { ItemStateLegacyUtil.ToByte(visionEnabled) };
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
-			if (state.IsEmpty)
+			ReadOnlySpan<byte> span = state;
+			if (span.IsEmpty)
 			{
 				return false;
 			}
 
-			visionEnabled = state[0] != 0;
+			visionEnabled = span[0] != 0;
 			return true;
 		}
 	}

@@ -43,14 +43,15 @@ namespace SDG.Unturned
 
 		public byte[] ToLegacyState() => new byte[] { (byte) waterType };
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
-			if (state.IsEmpty)
+			ReadOnlySpan<byte> span = state;
+			if (span.IsEmpty)
 			{
 				return false;
 			}
 
-			waterType = (ERefillWaterType) state[0];
+			waterType = (ERefillWaterType) span[0];
 			return true;
 		}
 	}

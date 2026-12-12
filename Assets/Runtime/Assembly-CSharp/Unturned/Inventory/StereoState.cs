@@ -57,15 +57,16 @@ namespace SDG.Unturned
 			return state;
 		}
 
-		public bool FromLegacyState(ReadOnlySpan<byte> state)
+		public bool FromLegacyState(byte[] state)
 		{
-			if (state.Length < 17)
+			ReadOnlySpan<byte> span = state;
+			if (span.Length < 17)
 			{
 				return false;
 			}
 
-			songGuid = new Guid(state[..16]);
-			volume = state[16];
+			songGuid = new Guid(span[..16]);
+			volume = span[16];
 			return true;
 		}
 	}
