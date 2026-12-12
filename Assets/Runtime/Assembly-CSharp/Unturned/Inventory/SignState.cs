@@ -14,9 +14,14 @@ namespace SDG.Unturned
 {
 	public sealed class SignState : IItemState
 	{
-		public CSteamID owner;
-		public CSteamID group;
-		public string text;
+		private CSteamID _owner;
+		public CSteamID owner { get => _owner; set => _owner = value; }
+
+		private CSteamID _group;
+		public CSteamID group { get => _group; set => _group = value; }
+
+		private string _text;
+		public string text { get => _text; set => _text = value; }
 
 
 		public void Write(NetPakWriter writer)
@@ -28,9 +33,9 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			bool success = reader.ReadSteamID(out owner);
-			success &= reader.ReadSteamID(out group);
-			success &= reader.ReadString(out text, 8);
+			bool success = reader.ReadSteamID(out _owner);
+			success &= reader.ReadSteamID(out _group);
+			success &= reader.ReadString(out _text, 8);
 			return success;
 		}
 

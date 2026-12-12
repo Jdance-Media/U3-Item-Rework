@@ -14,7 +14,8 @@ namespace SDG.Unturned
 {
 	public sealed class BedState : IItemState
 	{
-		public CSteamID owner;
+		private CSteamID _owner;
+		public CSteamID owner { get => _owner; set => _owner = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -22,7 +23,7 @@ namespace SDG.Unturned
 		}
 		public bool Read(NetPakReader reader)
 		{
-			return reader.ReadSteamID(out owner);
+			return reader.ReadSteamID(out _owner);
 		}
 
 		private const byte SAVEDATA_VERSION_INITIAL = 1;

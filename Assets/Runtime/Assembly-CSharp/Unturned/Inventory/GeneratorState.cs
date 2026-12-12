@@ -14,8 +14,11 @@ namespace SDG.Unturned
 {
 	public sealed class GeneratorState : IItemState
 	{
-		public bool powerEnabled;
-		public ushort fuelAmount;
+		private bool _powerEnabled;
+		public bool powerEnabled { get => _powerEnabled; set => _powerEnabled = value; }
+
+		private ushort _fuelAmount;
+		public ushort fuelAmount { get => _fuelAmount; set => _fuelAmount = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -25,8 +28,8 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			bool success = reader.ReadBit(out powerEnabled);
-			success &= reader.ReadUInt16(out fuelAmount);
+			bool success = reader.ReadBit(out _powerEnabled);
+			success &= reader.ReadUInt16(out _fuelAmount);
 			return success;
 		}
 

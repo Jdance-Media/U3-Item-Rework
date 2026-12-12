@@ -15,9 +15,14 @@ namespace SDG.Unturned
 {
 	public sealed class LibraryState : IItemState
 	{
-		public CSteamID owner;
-		public CSteamID group;
-		public uint storedExperience;
+		private CSteamID _owner;
+		public CSteamID owner { get => _owner; set => _owner = value; }
+
+		private CSteamID _group;
+		public CSteamID group { get => _group; set => _group = value; }
+
+		private uint _storedExperience;
+		public uint storedExperience { get => _storedExperience; set => _storedExperience = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -27,9 +32,9 @@ namespace SDG.Unturned
 		}
 		public bool Read(NetPakReader reader)
 		{
-			bool success = reader.ReadSteamID(out owner);
-			success &= reader.ReadSteamID(out group);
-			success &= reader.ReadUInt32(out storedExperience);
+			bool success = reader.ReadSteamID(out _owner);
+			success &= reader.ReadSteamID(out _group);
+			success &= reader.ReadUInt32(out _storedExperience);
 			return success;
 		}
 

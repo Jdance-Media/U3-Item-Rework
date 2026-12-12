@@ -15,7 +15,8 @@ namespace SDG.Unturned
 {
 	public sealed class OilState : IItemState
 	{
-		public ushort amount;
+		private ushort _amount;
+		public ushort amount { get => _amount; set => _amount = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -23,7 +24,7 @@ namespace SDG.Unturned
 		}
 		public bool Read(NetPakReader reader)
 		{
-			return reader.ReadUInt16(out amount);
+			return reader.ReadUInt16(out _amount);
 		}
 
 		private const byte SAVEDATA_VERSION_INITIAL = 1;

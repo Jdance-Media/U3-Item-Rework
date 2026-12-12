@@ -15,21 +15,44 @@ namespace SDG.Unturned
 {
 	public sealed class GunState : IItemState
 	{
-		public AssetReference<ItemSightAsset> sightRef;
-		public AssetReference<ItemTacticalAsset> tacticalRef;
-		public AssetReference<ItemGripAsset> gripRef;
-		public AssetReference<ItemBarrelAsset> barrelRef;
-		public AssetReference<ItemMagazineAsset> magazineRef;
+		private AssetReference<ItemSightAsset> _sightRef;
+		public AssetReference<ItemSightAsset> sightRef { get => _sightRef; set => _sightRef = value; }
 
-		public byte ammo;
-		public EFiremode firemode;
-		public bool isTacticalActive;
+		private AssetReference<ItemTacticalAsset> _tacticalRef;
+		public AssetReference<ItemTacticalAsset> tacticalRef { get => _tacticalRef; set => _tacticalRef = value; }
 
-		public byte sightQuality;
-		public byte tacticalQuality;
-		public byte gripQuality;
-		public byte barrelQuality;
-		public byte magazineQuality;
+		private AssetReference<ItemGripAsset> _gripRef;
+		public AssetReference<ItemGripAsset> gripRef { get => _gripRef; set => _gripRef = value; }
+
+		private AssetReference<ItemBarrelAsset> _barrelRef;
+		public AssetReference<ItemBarrelAsset> barrelRef { get => _barrelRef; set => _barrelRef = value; }
+
+		private AssetReference<ItemMagazineAsset> _magazineRef;
+		public AssetReference<ItemMagazineAsset> magazineRef { get => _magazineRef; set => _magazineRef = value; }
+
+		private byte _ammo;
+		public byte ammo { get => _ammo; set => _ammo = value; }
+
+		private EFiremode _firemode;
+		public EFiremode firemode { get => _firemode; set => _firemode = value; }
+
+		private bool _isTacticalActive;
+		public bool isTacticalActive { get => _isTacticalActive; set => _isTacticalActive = value; }
+
+		private byte _sightQuality;
+		public byte sightQuality { get => _sightQuality; set => _sightQuality = value; }
+
+		private byte _tacticalQuality;
+		public byte tacticalQuality { get => _tacticalQuality; set => _tacticalQuality = value; }
+
+		private byte _gripQuality;
+		public byte gripQuality { get => _gripQuality; set => _gripQuality = value; }
+
+		private byte _barrelQuality;
+		public byte barrelQuality { get => _barrelQuality; set => _barrelQuality = value; }
+
+		private byte _magazineQuality;
+		public byte magazineQuality { get => _magazineQuality; set => _magazineQuality = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -78,41 +101,41 @@ namespace SDG.Unturned
 			bool success = reader.ReadBit(out bool sightValid);
 			if (sightValid)
 			{
-				success &= reader.ReadAssetReference<ItemSightAsset>(out sightRef);
-				success &= reader.ReadUInt8(out sightQuality);
+				success &= reader.ReadAssetReference<ItemSightAsset>(out _sightRef);
+				success &= reader.ReadUInt8(out _sightQuality);
 			}
 
 			success &= reader.ReadBit(out bool tacticalValid);
 			if (tacticalValid)
 			{
-				success &= reader.ReadAssetReference<ItemTacticalAsset>(out tacticalRef);
-				success &= reader.ReadUInt8(out tacticalQuality);
+				success &= reader.ReadAssetReference<ItemTacticalAsset>(out _tacticalRef);
+				success &= reader.ReadUInt8(out _tacticalQuality);
 			}
 
 			success &= reader.ReadBit(out bool gripValid);
 			if (gripValid)
 			{
-				success &= reader.ReadAssetReference<ItemGripAsset>(out gripRef);
-				success &= reader.ReadUInt8(out gripQuality);
+				success &= reader.ReadAssetReference<ItemGripAsset>(out _gripRef);
+				success &= reader.ReadUInt8(out _gripQuality);
 			}
 
 			success &= reader.ReadBit(out bool barrelValid);
 			if (barrelValid)
 			{
-				success &= reader.ReadAssetReference<ItemBarrelAsset>(out barrelRef);
-				success &= reader.ReadUInt8(out barrelQuality);
+				success &= reader.ReadAssetReference<ItemBarrelAsset>(out _barrelRef);
+				success &= reader.ReadUInt8(out _barrelQuality);
 			}
 
 			success &= reader.ReadBit(out bool magazineValid);
 			if (magazineValid)
 			{
-				success &= reader.ReadAssetReference<ItemMagazineAsset>(out magazineRef);
-				success &= reader.ReadUInt8(out magazineQuality);
+				success &= reader.ReadAssetReference<ItemMagazineAsset>(out _magazineRef);
+				success &= reader.ReadUInt8(out _magazineQuality);
 			}
 
-			success &= reader.ReadUInt8(out ammo);
-			success &= reader.ReadEnum(out firemode);
-			success &= reader.ReadBit(out isTacticalActive);
+			success &= reader.ReadUInt8(out _ammo);
+			success &= reader.ReadEnum(out _firemode);
+			success &= reader.ReadBit(out _isTacticalActive);
 			return success;
 		}
 

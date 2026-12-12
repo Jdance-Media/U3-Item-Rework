@@ -13,7 +13,8 @@ namespace SDG.Unturned
 {
 	public sealed class MeleeState : IItemState
 	{
-		public bool lightEnabled;
+		private bool _lightEnabled;
+		public bool lightEnabled { get => _lightEnabled; set => _lightEnabled = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -21,7 +22,7 @@ namespace SDG.Unturned
 		}
 		public bool Read(NetPakReader reader)
 		{
-			return reader.ReadBit(out lightEnabled);
+			return reader.ReadBit(out _lightEnabled);
 		}
 
 		private const byte SAVEDATA_VERSION_INITIAL = 1;

@@ -13,7 +13,8 @@ namespace SDG.Unturned
 {
 	public sealed class FireState : IItemState
 	{
-		public bool isLit;
+		private bool _isLit;
+		public bool isLit { get => _isLit; set => _isLit = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -22,7 +23,7 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			return reader.ReadBit(out isLit);
+			return reader.ReadBit(out _isLit);
 		}
 
 		private const byte SAVEDATA_VERSION_INITIAL = 1;

@@ -13,7 +13,8 @@ namespace SDG.Unturned
 {
 	public sealed class RainBarrelState : IItemState
 	{
-		public bool isFull;
+		private bool _isFull;
+		public bool isFull { get => _isFull; set => _isFull = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -22,7 +23,7 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			return reader.ReadBit(out isFull);
+			return reader.ReadBit(out _isFull);
 		}
 
 		private const byte SAVEDATA_VERSION_INITIAL = 1;

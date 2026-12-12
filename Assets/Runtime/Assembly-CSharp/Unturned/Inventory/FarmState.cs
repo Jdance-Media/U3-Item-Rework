@@ -14,7 +14,8 @@ namespace SDG.Unturned
 {
 	public sealed class FarmState : IItemState
 	{
-		public uint plantedTime;
+		private uint _plantedTime;
+		public uint plantedTime { get => _plantedTime; set => _plantedTime = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -23,7 +24,7 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			return reader.ReadUInt32(out plantedTime);
+			return reader.ReadUInt32(out _plantedTime);
 		}
 
 		private const byte SAVEDATA_VERSION_INITIAL = 1;

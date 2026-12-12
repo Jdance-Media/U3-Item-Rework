@@ -14,9 +14,14 @@ namespace SDG.Unturned
 {
 	public sealed class DoorState : IItemState
 	{
-		public CSteamID owner;
-		public CSteamID group;
-		public bool isOpen;
+		private CSteamID _owner;
+		public CSteamID owner { get => _owner; set => _owner = value; }
+
+		private CSteamID _group;
+		public CSteamID group { get => _group; set => _group = value; }
+
+		private bool _isOpen;
+		public bool isOpen { get => _isOpen; set => _isOpen = value; }
 		
 		public void Write(NetPakWriter writer)
 		{
@@ -27,9 +32,9 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			bool success = reader.ReadSteamID(out owner);
-			success &= reader.ReadSteamID(out group);
-			success &= reader.ReadBit(out isOpen);
+			bool success = reader.ReadSteamID(out _owner);
+			success &= reader.ReadSteamID(out _group);
+			success &= reader.ReadBit(out _isOpen);
 			return success;
 		}
 

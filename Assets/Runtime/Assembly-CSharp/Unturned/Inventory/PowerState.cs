@@ -13,7 +13,8 @@ namespace SDG.Unturned
 {
 	public sealed class PowerState : IItemState
 	{
-		public bool isPowered;
+		private bool _isPowered;
+		public bool isPowered { get => _isPowered; set => _isPowered = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -22,7 +23,7 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			return reader.ReadBit(out isPowered);
+			return reader.ReadBit(out _isPowered);
 		}
 
 		private const byte SAVEDATA_VERSION_INITIAL = 1;

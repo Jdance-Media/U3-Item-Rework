@@ -13,8 +13,11 @@ namespace SDG.Unturned
 {
 	public sealed class StereoState : IItemState
 	{
-		public Guid songGuid;
-		public byte volume;
+		private Guid _songGuid;
+		public Guid songGuid { get => _songGuid; set => _songGuid = value; }
+
+		private byte _volume;
+		public byte volume { get => _volume; set => _volume = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -24,8 +27,8 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			bool success = reader.ReadGuid(out songGuid);
-			success &= reader.ReadUInt8(out volume);
+			bool success = reader.ReadGuid(out _songGuid);
+			success &= reader.ReadUInt8(out _volume);
 			return success;
 		}
 

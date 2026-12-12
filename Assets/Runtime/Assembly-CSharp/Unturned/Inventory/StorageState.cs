@@ -16,16 +16,32 @@ namespace SDG.Unturned
 {
 	public sealed class StorageState : IItemState
 	{
-		public CSteamID owner;
-		public CSteamID group;
+		private CSteamID _owner;
+		public CSteamID owner { get => _owner; set => _owner = value; }
 
-		public Items items;
-		public bool isDisplay;
-		public AssetReference<SkinAsset> displaySkinRef;
-		public AssetReference<MythicAsset> displayMythicRef;
-		public string displayItemTags;
-		public string displayDynamicItemProps;
-		public byte rotation;
+		private CSteamID _group;
+		public CSteamID group { get => _group; set => _group = value; }
+
+		private Items _items;
+		public Items items { get => _items; set => _items = value; }
+
+		private bool _isDisplay;
+		public bool isDisplay { get => _isDisplay; set => _isDisplay = value; }
+
+		private AssetReference<SkinAsset> _displaySkinRef;
+		public AssetReference<SkinAsset> displaySkinRef { get => _displaySkinRef; set => _displaySkinRef = value; }
+
+		private AssetReference<MythicAsset> _displayMythicRef;
+		public AssetReference<MythicAsset> displayMythicRef { get => _displayMythicRef; set => _displayMythicRef = value; }
+
+		private string _displayItemTags;
+		public string displayItemTags { get => _displayItemTags; set => _displayItemTags = value; }
+
+		private string _displayDynamicItemProps;
+		public string displayDynamicItemProps { get => _displayDynamicItemProps; set => _displayDynamicItemProps = value; }
+
+		private byte _rotation;
+		public byte rotation { get => _rotation; set => _rotation = value; }
 
 
 		public void Write(NetPakWriter writer)
@@ -57,8 +73,8 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			bool success = reader.ReadSteamID(out owner);
-			success &= reader.ReadSteamID(out group);
+			bool success = reader.ReadSteamID(out _owner);
+			success &= reader.ReadSteamID(out _group);
 
 			items = new Items(PlayerInventory.STORAGE);
 			success &= reader.ReadUInt8(out byte count);
@@ -74,14 +90,14 @@ namespace SDG.Unturned
 				}
 			}
 
-			success &= reader.ReadBit(out isDisplay);
+			success &= reader.ReadBit(out _isDisplay);
 			if (isDisplay)
 			{
-				success &= reader.ReadAssetReference(out displaySkinRef);
-				success &= reader.ReadAssetReference(out displayMythicRef);
-				success &= reader.ReadString(out displayItemTags);
-				success &= reader.ReadString(out displayDynamicItemProps);
-				success &= reader.ReadUInt8(out rotation);
+				success &= reader.ReadAssetReference(out _displaySkinRef);
+				success &= reader.ReadAssetReference(out _displayMythicRef);
+				success &= reader.ReadString(out _displayItemTags);
+				success &= reader.ReadString(out _displayDynamicItemProps);
+				success &= reader.ReadUInt8(out _rotation);
 			}
 			return success;
 		}

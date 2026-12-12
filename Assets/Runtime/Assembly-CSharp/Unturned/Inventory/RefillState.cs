@@ -13,7 +13,8 @@ namespace SDG.Unturned
 {
 	public sealed class RefillState : IItemState
 	{
-		public ERefillWaterType waterType;
+		private ERefillWaterType _waterType;
+		public ERefillWaterType waterType { get => _waterType; set => _waterType = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -22,7 +23,7 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			return reader.ReadEnum(out waterType);
+			return reader.ReadEnum(out _waterType);
 		}
 
 		private const byte SAVEDATA_VERSION_INITIAL = 1;

@@ -13,7 +13,8 @@ namespace SDG.Unturned
 {
 	public sealed class GlassesState : IItemState
 	{
-		public bool visionEnabled;
+		private bool _visionEnabled;
+		public bool visionEnabled { get => _visionEnabled; set => _visionEnabled = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -22,7 +23,7 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			return reader.ReadBit(out visionEnabled);
+			return reader.ReadBit(out _visionEnabled);
 		}
 
 		private const byte SAVEDATA_VERSION_INITIAL = 1;

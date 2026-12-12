@@ -15,19 +15,80 @@ namespace SDG.Unturned
 {
 	public sealed class MannequinState : IItemState
 	{
-		public CSteamID owner;
-		public CSteamID group;
-		public int cosmeticShirt, cosmeticPants, cosmeticHat, cosmeticBackpack, cosmeticVest, cosmeticMask, cosmeticGlasses;
-		public AssetReference<ItemShirtAsset> shirtRef;
-		public AssetReference<ItemPantsAsset> pantsRef;
-		public AssetReference<ItemHatAsset> hatRef;
-		public AssetReference<ItemBackpackAsset> backpackRef;
-		public AssetReference<ItemVestAsset> vestRef;
-		public AssetReference<ItemMaskAsset> maskRef;
-		public AssetReference<ItemGlassesAsset> glassesRef;
-		public GlassesState glassesState = new GlassesState();
-		public byte shirtQuality, pantsQuality, hatQuality, backpackQuality, vestQuality, maskQuality, glassesQuality;
-		public byte pose;
+		private CSteamID _owner;
+		public CSteamID owner { get => _owner; set => _owner = value; }
+
+		private CSteamID _group;
+		public CSteamID group { get => _group; set => _group = value; }
+
+		private int _cosmeticShirt;
+		public int cosmeticShirt { get => _cosmeticShirt; set => _cosmeticShirt = value; }
+
+		private int _cosmeticPants;
+		public int cosmeticPants { get => _cosmeticPants; set => _cosmeticPants = value; }
+
+		private int _cosmeticHat;
+		public int cosmeticHat { get => _cosmeticHat; set => _cosmeticHat = value; }
+
+		private int _cosmeticBackpack;
+		public int cosmeticBackpack { get => _cosmeticBackpack; set => _cosmeticBackpack = value; }
+
+		private int _cosmeticVest;
+		public int cosmeticVest { get => _cosmeticVest; set => _cosmeticVest = value; }
+
+		private int _cosmeticMask;
+		public int cosmeticMask { get => _cosmeticMask; set => _cosmeticMask = value; }
+
+		private int _cosmeticGlasses;
+		public int cosmeticGlasses { get => _cosmeticGlasses; set => _cosmeticGlasses = value; }
+
+		private AssetReference<ItemShirtAsset> _shirtRef;
+		public AssetReference<ItemShirtAsset> shirtRef { get => _shirtRef; set => _shirtRef = value; }
+
+		private AssetReference<ItemPantsAsset> _pantsRef;
+		public AssetReference<ItemPantsAsset> pantsRef { get => _pantsRef; set => _pantsRef = value; }
+
+		private AssetReference<ItemHatAsset> _hatRef;
+		public AssetReference<ItemHatAsset> hatRef { get => _hatRef; set => _hatRef = value; }
+
+		private AssetReference<ItemBackpackAsset> _backpackRef;
+		public AssetReference<ItemBackpackAsset> backpackRef { get => _backpackRef; set => _backpackRef = value; }
+
+		private AssetReference<ItemVestAsset> _vestRef;
+		public AssetReference<ItemVestAsset> vestRef { get => _vestRef; set => _vestRef = value; }
+
+		private AssetReference<ItemMaskAsset> _maskRef;
+		public AssetReference<ItemMaskAsset> maskRef { get => _maskRef; set => _maskRef = value; }
+
+		private AssetReference<ItemGlassesAsset> _glassesRef;
+		public AssetReference<ItemGlassesAsset> glassesRef { get => _glassesRef; set => _glassesRef = value; }
+
+		private GlassesState _glassesState = new GlassesState();
+		public GlassesState glassesState { get => _glassesState; set => _glassesState = value; }
+
+		private byte _shirtQuality;
+		public byte shirtQuality { get => _shirtQuality; set => _shirtQuality = value; }
+
+		private byte _pantsQuality;
+		public byte pantsQuality { get => _pantsQuality; set => _pantsQuality = value; }
+
+		private byte _hatQuality;
+		public byte hatQuality { get => _hatQuality; set => _hatQuality = value; }
+
+		private byte _backpackQuality;
+		public byte backpackQuality { get => _backpackQuality; set => _backpackQuality = value; }
+
+		private byte _vestQuality;
+		public byte vestQuality { get => _vestQuality; set => _vestQuality = value; }
+
+		private byte _maskQuality;
+		public byte maskQuality { get => _maskQuality; set => _maskQuality = value; }
+
+		private byte _glassesQuality;
+		public byte glassesQuality { get => _glassesQuality; set => _glassesQuality = value; }
+
+		private byte _pose;
+		public byte pose { get => _pose; set => _pose = value; }
 
 		public void Write(NetPakWriter writer)
 		{
@@ -63,35 +124,35 @@ namespace SDG.Unturned
 
 		public bool Read(NetPakReader reader)
 		{
-			bool success = reader.ReadSteamID(out owner);
-			success &= reader.ReadSteamID(out group);
+			bool success = reader.ReadSteamID(out _owner);
+			success &= reader.ReadSteamID(out _group);
 
-			success &= reader.ReadInt32(out cosmeticShirt);
-			success &= reader.ReadInt32(out cosmeticPants);
-			success &= reader.ReadInt32(out cosmeticHat);
-			success &= reader.ReadInt32(out cosmeticBackpack);
-			success &= reader.ReadInt32(out cosmeticVest);
-			success &= reader.ReadInt32(out cosmeticMask);
-			success &= reader.ReadInt32(out cosmeticGlasses);
+			success &= reader.ReadInt32(out _cosmeticShirt);
+			success &= reader.ReadInt32(out _cosmeticPants);
+			success &= reader.ReadInt32(out _cosmeticHat);
+			success &= reader.ReadInt32(out _cosmeticBackpack);
+			success &= reader.ReadInt32(out _cosmeticVest);
+			success &= reader.ReadInt32(out _cosmeticMask);
+			success &= reader.ReadInt32(out _cosmeticGlasses);
 
-			success &= reader.ReadAssetReference(out shirtRef);
-			success &= reader.ReadAssetReference(out pantsRef);
-			success &= reader.ReadAssetReference(out hatRef);
-			success &= reader.ReadAssetReference(out backpackRef);
-			success &= reader.ReadAssetReference(out vestRef);
-			success &= reader.ReadAssetReference(out maskRef);
-			success &= reader.ReadAssetReference(out glassesRef);
+			success &= reader.ReadAssetReference(out _shirtRef);
+			success &= reader.ReadAssetReference(out _pantsRef);
+			success &= reader.ReadAssetReference(out _hatRef);
+			success &= reader.ReadAssetReference(out _backpackRef);
+			success &= reader.ReadAssetReference(out _vestRef);
+			success &= reader.ReadAssetReference(out _maskRef);
+			success &= reader.ReadAssetReference(out _glassesRef);
 			glassesState = new GlassesState();
 			success &= glassesState.Read(reader);
 
-			success &= reader.ReadUInt8(out shirtQuality);
-			success &= reader.ReadUInt8(out pantsQuality);
-			success &= reader.ReadUInt8(out hatQuality);
-			success &= reader.ReadUInt8(out backpackQuality);
-			success &= reader.ReadUInt8(out vestQuality);
-			success &= reader.ReadUInt8(out maskQuality);
-			success &= reader.ReadUInt8(out glassesQuality);
-			success &= reader.ReadUInt8(out pose);
+			success &= reader.ReadUInt8(out _shirtQuality);
+			success &= reader.ReadUInt8(out _pantsQuality);
+			success &= reader.ReadUInt8(out _hatQuality);
+			success &= reader.ReadUInt8(out _backpackQuality);
+			success &= reader.ReadUInt8(out _vestQuality);
+			success &= reader.ReadUInt8(out _maskQuality);
+			success &= reader.ReadUInt8(out _glassesQuality);
+			success &= reader.ReadUInt8(out _pose);
 
 			return success;
 		}
