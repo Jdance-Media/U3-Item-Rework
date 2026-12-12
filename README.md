@@ -32,7 +32,7 @@ If you do submit a pull request to this particular repo, keep in mind that every
 
 ## Credits
 
-I went quiet in some communities while working on this. I needed to do something meaningful and important. I'm not always well-suited to be an administrator, but I can be a developer if I actually dedicate my time to it. 
+I went quiet in some communities while working on this. I needed to do something meaningful and important (BlazingFlame could have done this better though). So, some random credits:
 
 - Nelson Sexton. For creating Unturned and being willing to allow us to modify his baby. Not to mention over a decade of dedication to the game far past industry expectations.
 - Tyler "MoltonMontro". For supporting the entire community since 2019. Contributing to the wiki(s), documentation, and so much more.
