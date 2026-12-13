@@ -238,6 +238,19 @@ namespace SDG.Unturned
 #endif // !DEDICATED_SERVER
 		}
 
+		internal void SetIsActiveOverrideForChartCapture(bool isActive)
+		{
+			if (transform != null)
+			{
+				transform.gameObject.SetActive(isActive);
+			}
+
+			if (skybox != null)
+			{
+				skybox.gameObject.SetActive(false);
+			}
+		}
+
 		public void destroy()
 		{
 			if (transform)
