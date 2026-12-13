@@ -6,7 +6,9 @@ using SDG.Framework.Devkit;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Unity.Burst;
 using Unity.Collections;
+using Unity.Jobs;
 using UnityEngine;
 using Unturned.SystemEx;
 
@@ -1491,17 +1493,6 @@ namespace SDG.Unturned
 			DestroyImmediate(texture);
 		}
 
-		private static void FindChartHit(Vector3 pos, out ChartSurface surface, out RaycastHit hit)
-		{
-			Physics.Raycast(pos, Vector3.down, out hit, HEIGHT, RayMasks.CHART);
-
-			surface = GetChartSurface(hit);
-			if (surface.chart == EObjectChart.IGNORE)
-			{
-				FindChartHit(hit.point + new Vector3(0.0f, -0.01f, 0.0f), out surface, out hit);
-			}
-		}
-
 		private static EObjectChart FindChart(Transform transform)
 		{
 			ObjectAsset asset = LevelObjects.getAsset(transform);
@@ -1535,6 +1526,14 @@ namespace SDG.Unturned
 			public int layer;
 		}
 
+		private struct ChartWaterVolume
+		{
+			public ELevelVolumeShape shape;
+			public Matrix4x4 worldToLocal;
+			public Vector3 position;
+			public float sqrRadius;
+		}
+
 		private static readonly Dictionary<int, ChartSurface> chartSurfaces = new Dictionary<int, ChartSurface>();
 
 		private static ChartSurface GetChartSurface(RaycastHit hit)
@@ -1553,11 +1552,35 @@ namespace SDG.Unturned
 
 		// Jdance 2026-12-12: Achieved a significant performance increase from batching raycasts
 		// that use worker threads alongside limiting engine calls.
+		[BurstCompile(CompileSynchronously = true)]
+		private struct ChartRaycastCommandsJob : IJobParallelFor
+		{
+			public RaycastCommand template;
+			public Vector3 corner;
+			public Vector3 stepX;
+			public Vector3 stepY;
+			public int x;
+
+			public NativeArray<RaycastCommand> commands;
+
+			public void Execute(int index)
+			{
+				int y = index / 4;
+				int sample = index % 4;
+				float sampleX = x + (sample < 2 ? 0.25f : 0.75f);
+				float sampleY = y + (sample % 2 == 0 ? 0.25f : 0.75f);
+
+				RaycastCommand command = template;
+				command.from = corner + (stepX * sampleX) + (stepY * sampleY);
+				commands[index] = command;
+			}
+		}
+
 		public static void CaptureChartImage()
 		{
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 			System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
-#endif // UNITY_EDITOR
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 			Bundle chartsBundle = Bundles.getBundle(info.path + "/Charts.unity3d", false);
 
 			if (chartsBundle == null)
@@ -1627,6 +1650,41 @@ namespace SDG.Unturned
 
 			chartSurfaces.Clear();
 
+			List<SDG.Framework.Water.WaterVolume> allWaterVolumes = SDG.Framework.Water.WaterVolumeManager.Get().InternalGetAllVolumes();
+			ChartWaterVolume[] waterVolumes = new ChartWaterVolume[allWaterVolumes.Count];
+			int waterVolumeCount = 0;
+			float highestWaterElevation = float.MinValue;
+			foreach (SDG.Framework.Water.WaterVolume waterVolume in allWaterVolumes)
+			{
+				if (waterVolume == null)
+				{
+					continue;
+				}
+
+				ChartWaterVolume chartWaterVolume = new ChartWaterVolume();
+				chartWaterVolume.shape = waterVolume.Shape;
+
+				float waterElevation;
+				if (chartWaterVolume.shape == ELevelVolumeShape.Sphere)
+				{
+					float radius = waterVolume.GetSphereRadius();
+					chartWaterVolume.position = waterVolume.transform.position;
+					chartWaterVolume.sqrRadius = radius * radius;
+					waterElevation = chartWaterVolume.position.y + radius;
+				}
+				else
+				{
+					chartWaterVolume.worldToLocal = waterVolume.transform.worldToLocalMatrix;
+					waterElevation = waterVolume.CalculateWorldBounds().max.y;
+				}
+
+				waterVolumes[waterVolumeCount] = chartWaterVolume;
+				++waterVolumeCount;
+
+				highestWaterElevation = Mathf.Max(highestWaterElevation, waterElevation);
+			}
+			highestWaterElevation += 0.1f;
+
 			int heightStripWidth = heightStrip.width;
 			int layerStripWidth = layerStrip.width;
 			Color[] heightColors = heightStrip.GetPixels(0, 0, heightStripWidth, 1);
@@ -1637,19 +1695,32 @@ namespace SDG.Unturned
 			Vector3 stepX = satelliteCaptureTransform.TransformVector(new Vector3(captureWidth / imageWidth, 0, 0));
 			Vector3 stepY = satelliteCaptureTransform.TransformVector(new Vector3(0, captureHeight / imageHeight, 0));
 
-			Vector3 GetSamplePosition(float x, float y)
+			bool IsPointUnderwater(Vector3 point)
 			{
-				return corner + (stepX * x) + (stepY * y);
-			}
-
-			Color GetColor(Vector3 worldPosition, RaycastHit hit)
-			{
-				ChartSurface surface = GetChartSurface(hit);
-				if (surface.chart == EObjectChart.IGNORE)
+				for (int index = 0; index < waterVolumeCount; ++index)
 				{
-					FindChartHit(hit.point + new Vector3(0.0f, -0.01f, 0.0f), out surface, out hit);
+					if (waterVolumes[index].shape == ELevelVolumeShape.Sphere)
+					{
+						if ((point - waterVolumes[index].position).sqrMagnitude < waterVolumes[index].sqrRadius)
+						{
+							return true;
+						}
+					}
+					else
+					{
+						Vector3 localPosition = waterVolumes[index].worldToLocal.MultiplyPoint3x4(point);
+						if (Mathf.Abs(localPosition.x) < 0.5f && Mathf.Abs(localPosition.y) < 0.5f && Mathf.Abs(localPosition.z) < 0.5f)
+						{
+							return true;
+						}
+					}
 				}
 
+				return false;
+			}
+
+			Color GetColor(Vector3 worldPosition, RaycastHit hit, ChartSurface surface)
+			{
 				EObjectChart chart = surface.chart;
 				Vector3 point = hit.point;
 				if (hit.colliderInstanceID == 0)
@@ -1700,7 +1771,7 @@ namespace SDG.Unturned
 				}
 				else if (layer == LayerMasks.GROUND)
 				{
-					if (SDG.Framework.Water.WaterUtility.isPointUnderwater(point))
+					if (point.y < highestWaterElevation && IsPointUnderwater(point))
 					{
 						color = heightColors[0];
 					}
@@ -1721,30 +1792,72 @@ namespace SDG.Unturned
 
 			NativeArray<RaycastCommand> commands = new NativeArray<RaycastCommand>(imageHeight * 4, Allocator.Persistent);
 			NativeArray<RaycastHit> hits = new NativeArray<RaycastHit>(imageHeight * 4, Allocator.Persistent);
+			NativeArray<RaycastCommand> recastCommands = new NativeArray<RaycastCommand>(imageHeight * 4, Allocator.Persistent);
+			NativeArray<RaycastHit> recastHits = new NativeArray<RaycastHit>(imageHeight * 4, Allocator.Persistent);
+			int[] recastIndices = new int[imageHeight * 4];
+			ChartSurface[] surfaces = new ChartSurface[imageHeight * 4];
 			QueryParameters query = new QueryParameters(RayMasks.CHART);
+
+			ChartRaycastCommandsJob commandsJob = new ChartRaycastCommandsJob();
+			commandsJob.template = new RaycastCommand(Vector3.zero, Vector3.down, query, HEIGHT);
+			commandsJob.corner = corner;
+			commandsJob.stepX = stepX;
+			commandsJob.stepY = stepY;
+			commandsJob.commands = commands;
 
 			for (int x = 0; x < imageWidth; ++x)
 			{
-				for (int y = 0; y < imageHeight; ++y)
+				commandsJob.x = x;
+				JobHandle commandsHandle = commandsJob.Schedule(commands.Length, 1024);
+				RaycastCommand.ScheduleBatch(commands, hits, 512, 1, commandsHandle).Complete();
+
+				int recastCount = 0;
+				for (int index = 0; index < hits.Length; ++index)
 				{
-					int index = y * 4;
-					commands[index] = new RaycastCommand(GetSamplePosition(x + 0.25f, y + 0.25f), Vector3.down, query, HEIGHT);
-					commands[index + 1] = new RaycastCommand(GetSamplePosition(x + 0.25f, y + 0.75f), Vector3.down, query, HEIGHT);
-					commands[index + 2] = new RaycastCommand(GetSamplePosition(x + 0.75f, y + 0.25f), Vector3.down, query, HEIGHT);
-					commands[index + 3] = new RaycastCommand(GetSamplePosition(x + 0.75f, y + 0.75f), Vector3.down, query, HEIGHT);
+					surfaces[index] = GetChartSurface(hits[index]);
+					if (surfaces[index].chart == EObjectChart.IGNORE)
+					{
+						recastIndices[recastCount] = index;
+						++recastCount;
+					}
 				}
 
-				RaycastCommand.ScheduleBatch(commands, hits, 512, 1).Complete();
+				while (recastCount > 0)
+				{
+					for (int recastIndex = 0; recastIndex < recastCount; ++recastIndex)
+					{
+						RaycastCommand command = commandsJob.template;
+						command.from = hits[recastIndices[recastIndex]].point + new Vector3(0.0f, -0.01f, 0.0f);
+						recastCommands[recastIndex] = command;
+					}
+
+					RaycastCommand.ScheduleBatch(recastCommands.GetSubArray(0, recastCount), recastHits.GetSubArray(0, recastCount), 512, 1).Complete();
+
+					int remainingCount = 0;
+					for (int recastIndex = 0; recastIndex < recastCount; ++recastIndex)
+					{
+						int index = recastIndices[recastIndex];
+						hits[index] = recastHits[recastIndex];
+						surfaces[index] = GetChartSurface(hits[index]);
+						if (surfaces[index].chart == EObjectChart.IGNORE)
+						{
+							recastIndices[remainingCount] = index;
+							++remainingCount;
+						}
+					}
+
+					recastCount = remainingCount;
+				}
 
 				for (int y = 0; y < imageHeight; ++y)
 				{
 					int index = y * 4;
 
 					// Essentially bilinear sampling by averaging four points inside the pixel.
-					Color color = (GetColor(commands[index].from, hits[index]) * 0.25f)
-						+ (GetColor(commands[index + 1].from, hits[index + 1]) * 0.25f)
-						+ (GetColor(commands[index + 2].from, hits[index + 2]) * 0.25f)
-						+ (GetColor(commands[index + 3].from, hits[index + 3]) * 0.25f);
+					Color color = (GetColor(commands[index].from, hits[index], surfaces[index]) * 0.25f)
+						+ (GetColor(commands[index + 1].from, hits[index + 1], surfaces[index + 1]) * 0.25f)
+						+ (GetColor(commands[index + 2].from, hits[index + 2], surfaces[index + 2]) * 0.25f)
+						+ (GetColor(commands[index + 3].from, hits[index + 3], surfaces[index + 3]) * 0.25f);
 					color.a = 1.0f;
 
 					columnPixels[y] = color;
@@ -1755,6 +1868,8 @@ namespace SDG.Unturned
 
 			commands.Dispose();
 			hits.Dispose();
+			recastCommands.Dispose();
+			recastHits.Dispose();
 
 			texture.Apply();
 
@@ -1764,9 +1879,9 @@ namespace SDG.Unturned
 			ReadWrite.writeBytes(Level.info.path + "/Chart.png", false, false, bytes);
 
 			DestroyImmediate(texture);
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 			UnturnedLog.info($"Chart capture loop took {stopwatch.Elapsed.TotalSeconds:F1}s");
-#endif // UNITY_EDITOR
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 		}
 
 		private static void FindChartHitLegacy(Vector3 pos, out EObjectChart chart, out RaycastHit hit)
@@ -1991,7 +2106,7 @@ namespace SDG.Unturned
 
 			DestroyImmediate(texture);
 		}
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 		public static void CompareChartImageCaptures()
 		{
 			System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
@@ -2032,7 +2147,7 @@ namespace SDG.Unturned
 
 			UnturnedLog.info($"Chart capture comparison: legacy took {legacySeconds:F1}s, new took {seconds:F1}s ({legacySeconds / seconds:F1}x faster)");
 		}
-#endif // UNITY_EDITOR
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
 		private IEnumerator ReturnToMainMenu()
 		{
