@@ -1792,6 +1792,8 @@ namespace SDG.Unturned
 
 			NativeArray<RaycastCommand> commands = new NativeArray<RaycastCommand>(imageHeight * 4, Allocator.Persistent);
 			NativeArray<RaycastHit> hits = new NativeArray<RaycastHit>(imageHeight * 4, Allocator.Persistent);
+			NativeArray<RaycastCommand> nextCommands = new NativeArray<RaycastCommand>(imageHeight * 4, Allocator.Persistent);
+			NativeArray<RaycastHit> nextHits = new NativeArray<RaycastHit>(imageHeight * 4, Allocator.Persistent);
 			NativeArray<RaycastCommand> recastCommands = new NativeArray<RaycastCommand>(imageHeight * 4, Allocator.Persistent);
 			NativeArray<RaycastHit> recastHits = new NativeArray<RaycastHit>(imageHeight * 4, Allocator.Persistent);
 			int[] recastIndices = new int[imageHeight * 4];
@@ -1803,13 +1805,27 @@ namespace SDG.Unturned
 			commandsJob.corner = corner;
 			commandsJob.stepX = stepX;
 			commandsJob.stepY = stepY;
-			commandsJob.commands = commands;
+
+			JobHandle ScheduleColumn(int x, NativeArray<RaycastCommand> columnCommands, NativeArray<RaycastHit> columnHits)
+			{
+				commandsJob.x = x;
+				commandsJob.commands = columnCommands;
+				JobHandle commandsHandle = commandsJob.Schedule(columnCommands.Length, 1024);
+				return RaycastCommand.ScheduleBatch(columnCommands, columnHits, 512, 1, commandsHandle);
+			}
+
+			JobHandle handle = ScheduleColumn(0, commands, hits);
 
 			for (int x = 0; x < imageWidth; ++x)
 			{
-				commandsJob.x = x;
-				JobHandle commandsHandle = commandsJob.Schedule(commands.Length, 1024);
-				RaycastCommand.ScheduleBatch(commands, hits, 512, 1, commandsHandle).Complete();
+				JobHandle nextHandle = default;
+				if (x + 1 < imageWidth)
+				{
+					nextHandle = ScheduleColumn(x + 1, nextCommands, nextHits);
+					JobHandle.ScheduleBatchedJobs();
+				}
+
+				handle.Complete();
 
 				int recastCount = 0;
 				for (int index = 0; index < hits.Length; ++index)
@@ -1864,10 +1880,16 @@ namespace SDG.Unturned
 				}
 
 				texture.SetPixels(x, 0, 1, imageHeight, columnPixels);
+
+				(commands, nextCommands) = (nextCommands, commands);
+				(hits, nextHits) = (nextHits, hits);
+				handle = nextHandle;
 			}
 
 			commands.Dispose();
 			hits.Dispose();
+			nextCommands.Dispose();
+			nextHits.Dispose();
 			recastCommands.Dispose();
 			recastHits.Dispose();
 
