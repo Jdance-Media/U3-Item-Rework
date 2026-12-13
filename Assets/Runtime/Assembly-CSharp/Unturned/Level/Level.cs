@@ -1508,6 +1508,8 @@ namespace SDG.Unturned
 			return EObjectChart.NONE;
 		}
 
+		public static bool useAdaptiveChartSampling = true;
+
 		private struct ChartSurface
 		{
 			public EObjectChart chart;
@@ -1578,27 +1580,13 @@ namespace SDG.Unturned
 			public float terrainMaxHeight;
 			public float highestWaterElevation;
 
-			public NativeArray<Color> pixels;
+			public NativeArray<Color> colors;
 			public NativeArray<bool> needsMainThread;
 
-			public void Execute(int y)
+			public void Execute(int index)
 			{
-				int index = y * 4;
-				if (TryGetColor(index, out Color color0) && TryGetColor(index + 1, out Color color1) && TryGetColor(index + 2, out Color color2) && TryGetColor(index + 3, out Color color3))
-				{
-					Color color = (color0 * 0.25f)
-						+ (color1 * 0.25f)
-						+ (color2 * 0.25f)
-						+ (color3 * 0.25f);
-					color.a = 1.0f;
-
-					pixels[y] = color;
-					needsMainThread[y] = false;
-				}
-				else
-				{
-					needsMainThread[y] = true;
-				}
+				needsMainThread[index] = !TryGetColor(index, out Color color);
+				colors[index] = color;
 			}
 
 			private bool TryGetColor(int index, out Color color)
@@ -1701,13 +1689,17 @@ namespace SDG.Unturned
 			public Vector3 stepX;
 			public Vector3 stepY;
 			public int x;
+			public int firstSample;
+			public int samplesPerRow;
 
+			[ReadOnly]
+			public NativeArray<int> rows;
 			public NativeArray<RaycastCommand> commands;
 
 			public void Execute(int index)
 			{
-				int y = index / 4;
-				int sample = index % 4;
+				int y = rows[index / samplesPerRow];
+				int sample = firstSample + (index % samplesPerRow);
 				float sampleX = x + (sample < 2 ? 0.25f : 0.75f);
 				float sampleY = y + (sample % 2 == 0 ? 0.25f : 0.75f);
 
@@ -1961,23 +1953,38 @@ namespace SDG.Unturned
 				return color;
 			}
 
-			NativeArray<RaycastCommand> commands = new NativeArray<RaycastCommand>(imageHeight * 4, Allocator.Persistent);
-			NativeArray<RaycastHit> hits = new NativeArray<RaycastHit>(imageHeight * 4, Allocator.Persistent);
-			NativeArray<RaycastCommand> nextCommands = new NativeArray<RaycastCommand>(imageHeight * 4, Allocator.Persistent);
-			NativeArray<RaycastHit> nextHits = new NativeArray<RaycastHit>(imageHeight * 4, Allocator.Persistent);
-			NativeArray<RaycastCommand> recastCommands = new NativeArray<RaycastCommand>(imageHeight * 4, Allocator.Persistent);
-			NativeArray<RaycastHit> recastHits = new NativeArray<RaycastHit>(imageHeight * 4, Allocator.Persistent);
-			int[] recastIndices = new int[imageHeight * 4];
-			ChartSurface[] surfaces = new ChartSurface[imageHeight * 4];
+			int maxSamples = imageHeight * 3;
+			NativeArray<RaycastCommand> commands = new NativeArray<RaycastCommand>(imageHeight, Allocator.Persistent);
+			NativeArray<RaycastHit> hits = new NativeArray<RaycastHit>(imageHeight, Allocator.Persistent);
+			NativeArray<RaycastCommand> nextCommands = new NativeArray<RaycastCommand>(imageHeight, Allocator.Persistent);
+			NativeArray<RaycastHit> nextHits = new NativeArray<RaycastHit>(imageHeight, Allocator.Persistent);
+			NativeArray<RaycastCommand> extraCommands = new NativeArray<RaycastCommand>(maxSamples, Allocator.Persistent);
+			NativeArray<RaycastHit> extraHits = new NativeArray<RaycastHit>(maxSamples, Allocator.Persistent);
+			NativeArray<RaycastCommand> recastCommands = new NativeArray<RaycastCommand>(maxSamples, Allocator.Persistent);
+			NativeArray<RaycastHit> recastHits = new NativeArray<RaycastHit>(maxSamples, Allocator.Persistent);
+			NativeArray<int> allRows = new NativeArray<int>(imageHeight, Allocator.Persistent);
+			NativeArray<int> edgeRows = new NativeArray<int>(imageHeight, Allocator.Persistent);
+			int[] recastIndices = new int[maxSamples];
+			int[] edgeRowsBuffer = new int[imageHeight];
+			ChartSurface[] surfaces = new ChartSurface[maxSamples];
+			Color[] sampleColors = new Color[maxSamples];
+			Color[] previousColors = new Color[imageHeight];
+			Color[] currentColors = new Color[imageHeight];
+			Color[] nextColors = new Color[imageHeight];
 			QueryParameters query = new QueryParameters(RayMasks.CHART);
 
-			NativeArray<ChartSurface> nativeSurfaces = new NativeArray<ChartSurface>(imageHeight * 4, Allocator.Persistent);
+			for (int y = 0; y < imageHeight; ++y)
+			{
+				allRows[y] = y;
+			}
+
+			NativeArray<ChartSurface> nativeSurfaces = new NativeArray<ChartSurface>(maxSamples, Allocator.Persistent);
 			NativeArray<ChartWaterVolume> nativeWaterVolumes = new NativeArray<ChartWaterVolume>(Mathf.Max(waterVolumeCount, 1), Allocator.Persistent);
 			NativeArray<ChartWaterVolume>.Copy(waterVolumes, nativeWaterVolumes, waterVolumeCount);
 			NativeArray<Color> nativeHeightColors = new NativeArray<Color>(heightColors, Allocator.Persistent);
 			NativeArray<Color> nativeLayerColors = new NativeArray<Color>(layerColors, Allocator.Persistent);
-			NativeArray<Color> nativePixels = new NativeArray<Color>(imageHeight, Allocator.Persistent);
-			NativeArray<bool> needsMainThread = new NativeArray<bool>(imageHeight, Allocator.Persistent);
+			NativeArray<Color> nativeColors = new NativeArray<Color>(maxSamples, Allocator.Persistent);
+			NativeArray<bool> needsMainThread = new NativeArray<bool>(maxSamples, Allocator.Persistent);
 
 			ChartColorJob colorJob = new ChartColorJob();
 			colorJob.surfaces = nativeSurfaces;
@@ -1988,7 +1995,7 @@ namespace SDG.Unturned
 			colorJob.terrainMinHeight = terrainMinHeight;
 			colorJob.terrainMaxHeight = terrainMaxHeight;
 			colorJob.highestWaterElevation = highestWaterElevation;
-			colorJob.pixels = nativePixels;
+			colorJob.colors = nativeColors;
 			colorJob.needsMainThread = needsMainThread;
 
 			ChartRaycastCommandsJob commandsJob = new ChartRaycastCommandsJob();
@@ -1997,34 +2004,27 @@ namespace SDG.Unturned
 			commandsJob.stepX = stepX;
 			commandsJob.stepY = stepY;
 
-			JobHandle ScheduleColumn(int x, NativeArray<RaycastCommand> columnCommands, NativeArray<RaycastHit> columnHits)
+			JobHandle ScheduleSamples(int x, NativeArray<int> rows, int rowCount, int firstSample, int samplesPerRow, NativeArray<RaycastCommand> sampleCommands, NativeArray<RaycastHit> sampleHits)
 			{
+				int sampleCount = rowCount * samplesPerRow;
 				commandsJob.x = x;
-				commandsJob.commands = columnCommands;
-				JobHandle commandsHandle = commandsJob.Schedule(columnCommands.Length, 1024);
-				return RaycastCommand.ScheduleBatch(columnCommands, columnHits, 512, 1, commandsHandle);
+				commandsJob.rows = rows;
+				commandsJob.firstSample = firstSample;
+				commandsJob.samplesPerRow = samplesPerRow;
+				commandsJob.commands = sampleCommands;
+				JobHandle commandsHandle = commandsJob.Schedule(sampleCount, 1024);
+				return RaycastCommand.ScheduleBatch(sampleCommands.GetSubArray(0, sampleCount), sampleHits.GetSubArray(0, sampleCount), 512, 1, commandsHandle);
 			}
 
 			int lastColliderInstanceID = 0;
 			ChartSurface lastSurface = GetChartSurface(default);
 
-			JobHandle handle = ScheduleColumn(0, commands, hits);
-
-			for (int x = 0; x < imageWidth; ++x)
+			void ResolveSamples(int sampleCount, NativeArray<RaycastCommand> sampleCommands, NativeArray<RaycastHit> sampleHits)
 			{
-				JobHandle nextHandle = default;
-				if (x + 1 < imageWidth)
-				{
-					nextHandle = ScheduleColumn(x + 1, nextCommands, nextHits);
-					JobHandle.ScheduleBatchedJobs();
-				}
-
-				handle.Complete();
-
 				int recastCount = 0;
-				for (int index = 0; index < hits.Length; ++index)
+				for (int index = 0; index < sampleCount; ++index)
 				{
-					RaycastHit hit = hits[index];
+					RaycastHit hit = sampleHits[index];
 					if (hit.colliderInstanceID != lastColliderInstanceID)
 					{
 						lastColliderInstanceID = hit.colliderInstanceID;
@@ -2044,7 +2044,7 @@ namespace SDG.Unturned
 					for (int recastIndex = 0; recastIndex < recastCount; ++recastIndex)
 					{
 						RaycastCommand command = commandsJob.template;
-						command.from = hits[recastIndices[recastIndex]].point + new Vector3(0.0f, -0.01f, 0.0f);
+						command.from = sampleHits[recastIndices[recastIndex]].point + new Vector3(0.0f, -0.01f, 0.0f);
 						recastCommands[recastIndex] = command;
 					}
 
@@ -2054,8 +2054,8 @@ namespace SDG.Unturned
 					for (int recastIndex = 0; recastIndex < recastCount; ++recastIndex)
 					{
 						int index = recastIndices[recastIndex];
-						hits[index] = recastHits[recastIndex];
-						surfaces[index] = GetChartSurface(hits[index]);
+						sampleHits[index] = recastHits[recastIndex];
+						surfaces[index] = GetChartSurface(sampleHits[index]);
 						if (surfaces[index].chart == EObjectChart.IGNORE)
 						{
 							recastIndices[remainingCount] = index;
@@ -2066,48 +2066,130 @@ namespace SDG.Unturned
 					recastCount = remainingCount;
 				}
 
-				nativeSurfaces.CopyFrom(surfaces);
-				colorJob.hits = hits;
-				colorJob.Schedule(imageHeight, 64).Complete();
+				NativeArray<ChartSurface>.Copy(surfaces, nativeSurfaces, sampleCount);
+				colorJob.hits = sampleHits;
+				colorJob.Schedule(sampleCount, 256).Complete();
 
-				for (int y = 0; y < imageHeight; ++y)
+				for (int index = 0; index < sampleCount; ++index)
 				{
-					if (!needsMainThread[y])
+					if (needsMainThread[index])
 					{
-						continue;
+						nativeColors[index] = GetColor(sampleCommands[index].from, sampleHits[index], surfaces[index]);
 					}
+				}
+			}
 
-					int index = y * 4;
+			bool IsDifferentColor(Color a, Color b)
+			{
+				return a.r != b.r || a.g != b.g || a.b != b.b;
+			}
 
-					// Essentially bilinear sampling by averaging four points inside the pixel.
-					Color color = (GetColor(commands[index].from, hits[index], surfaces[index]) * 0.25f)
-						+ (GetColor(commands[index + 1].from, hits[index + 1], surfaces[index + 1]) * 0.25f)
-						+ (GetColor(commands[index + 2].from, hits[index + 2], surfaces[index + 2]) * 0.25f)
-						+ (GetColor(commands[index + 3].from, hits[index + 3], surfaces[index + 3]) * 0.25f);
-					color.a = 1.0f;
-
-					nativePixels[y] = color;
+			bool IsDifferentFromColumn(Color color, Color[] columnColors, int y)
+			{
+				if (columnColors == null)
+				{
+					return false;
 				}
 
-				nativePixels.CopyTo(columnPixels);
-				texture.SetPixels(x, 0, 1, imageHeight, columnPixels);
+				return IsDifferentColor(color, columnColors[y])
+					|| (y > 0 && IsDifferentColor(color, columnColors[y - 1]))
+					|| (y + 1 < imageHeight && IsDifferentColor(color, columnColors[y + 1]));
+			}
 
+			void FinishColumn(int x, Color[] leftColors, Color[] colors, Color[] rightColors)
+			{
+				int edgeCount = 0;
+				for (int y = 0; y < imageHeight; ++y)
+				{
+					Color color = colors[y];
+					bool isEdge = !useAdaptiveChartSampling
+						|| (y > 0 && IsDifferentColor(color, colors[y - 1]))
+						|| (y + 1 < imageHeight && IsDifferentColor(color, colors[y + 1]))
+						|| IsDifferentFromColumn(color, leftColors, y)
+						|| IsDifferentFromColumn(color, rightColors, y);
+
+					if (isEdge)
+					{
+						edgeRowsBuffer[edgeCount] = y;
+						++edgeCount;
+					}
+					else
+					{
+						color.a = 1.0f;
+						columnPixels[y] = color;
+					}
+				}
+
+				if (edgeCount > 0)
+				{
+					int sampleCount = edgeCount * 3;
+					NativeArray<int>.Copy(edgeRowsBuffer, edgeRows, edgeCount);
+					ScheduleSamples(x, edgeRows, edgeCount, 1, 3, extraCommands, extraHits).Complete();
+					ResolveSamples(sampleCount, extraCommands, extraHits);
+					NativeArray<Color>.Copy(nativeColors, sampleColors, sampleCount);
+
+					for (int edgeIndex = 0; edgeIndex < edgeCount; ++edgeIndex)
+					{
+						int y = edgeRowsBuffer[edgeIndex];
+						int index = edgeIndex * 3;
+
+						// Essentially bilinear sampling by averaging four points inside the pixel.
+						Color color = (colors[y] * 0.25f)
+							+ (sampleColors[index] * 0.25f)
+							+ (sampleColors[index + 1] * 0.25f)
+							+ (sampleColors[index + 2] * 0.25f);
+						color.a = 1.0f;
+
+						columnPixels[y] = color;
+					}
+				}
+
+				texture.SetPixels(x, 0, 1, imageHeight, columnPixels);
+			}
+
+			JobHandle handle = ScheduleSamples(0, allRows, imageHeight, 0, 1, commands, hits);
+
+			for (int x = 0; x < imageWidth; ++x)
+			{
+				JobHandle nextHandle = default;
+				if (x + 1 < imageWidth)
+				{
+					nextHandle = ScheduleSamples(x + 1, allRows, imageHeight, 0, 1, nextCommands, nextHits);
+					JobHandle.ScheduleBatchedJobs();
+				}
+
+				handle.Complete();
+				ResolveSamples(imageHeight, commands, hits);
+				NativeArray<Color>.Copy(nativeColors, nextColors, imageHeight);
+
+				if (x > 0)
+				{
+					FinishColumn(x - 1, x > 1 ? previousColors : null, currentColors, nextColors);
+				}
+
+				(previousColors, currentColors, nextColors) = (currentColors, nextColors, previousColors);
 				(commands, nextCommands) = (nextCommands, commands);
 				(hits, nextHits) = (nextHits, hits);
 				handle = nextHandle;
 			}
 
+			FinishColumn(imageWidth - 1, imageWidth > 1 ? previousColors : null, currentColors, null);
+
 			commands.Dispose();
 			hits.Dispose();
 			nextCommands.Dispose();
 			nextHits.Dispose();
+			extraCommands.Dispose();
+			extraHits.Dispose();
 			recastCommands.Dispose();
 			recastHits.Dispose();
+			allRows.Dispose();
+			edgeRows.Dispose();
 			nativeSurfaces.Dispose();
 			nativeWaterVolumes.Dispose();
 			nativeHeightColors.Dispose();
 			nativeLayerColors.Dispose();
-			nativePixels.Dispose();
+			nativeColors.Dispose();
 			needsMainThread.Dispose();
 
 			JobHandle encodeHandle = ScheduleCaptureEncode(texture, Level.info.path + "/Chart.png");
