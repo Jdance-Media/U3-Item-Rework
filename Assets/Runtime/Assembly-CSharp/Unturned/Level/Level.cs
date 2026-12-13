@@ -1555,7 +1555,9 @@ namespace SDG.Unturned
 		// that use worker threads alongside limiting engine calls.
 		public static void CaptureChartImage()
 		{
+#if UNITY_EDITOR
 			System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
+#endif // UNITY_EDITOR
 			Bundle chartsBundle = Bundles.getBundle(info.path + "/Charts.unity3d", false);
 
 			if (chartsBundle == null)
@@ -1762,8 +1764,275 @@ namespace SDG.Unturned
 			ReadWrite.writeBytes(Level.info.path + "/Chart.png", false, false, bytes);
 
 			DestroyImmediate(texture);
+#if UNITY_EDITOR
 			UnturnedLog.info($"Chart capture loop took {stopwatch.Elapsed.TotalSeconds:F1}s");
+#endif // UNITY_EDITOR
 		}
+
+		private static void FindChartHitLegacy(Vector3 pos, out EObjectChart chart, out RaycastHit hit)
+		{
+			Physics.Raycast(pos, Vector3.down, out hit, HEIGHT, RayMasks.CHART);
+
+			chart = EObjectChart.NONE;
+
+			ObjectAsset asset = LevelObjects.getAsset(hit.transform);
+			if (asset != null)
+			{
+				chart = asset.chart;
+			}
+			else
+			{
+				ResourceSpawnpoint tree = LevelGround.FindResourceSpawnpointByTransform(hit.transform);
+				ResourceAsset treeAsset = tree?.asset;
+				if (treeAsset != null)
+				{
+					chart = treeAsset.chart;
+				}
+				else
+				{
+					if (hit.transform != null && hit.transform.gameObject.layer == LayerMasks.ENVIRONMENT)
+					{
+						Transform rootTransform = hit.transform.root;
+						Road road = LevelRoads.FindRoadByRootTransform(rootTransform);
+						if (road != null)
+						{
+							chart = road.GetChartMode();
+						}
+					}
+				}
+			}
+
+			if (chart == EObjectChart.IGNORE)
+			{
+				FindChartHitLegacy(hit.point + new Vector3(0.0f, -0.01f, 0.0f), out chart, out hit);
+			}
+			else
+			{
+				return;
+			}
+		}
+
+		public static void CaptureChartImageLegacy()
+		{
+			Bundle chartsBundle = Bundles.getBundle(info.path + "/Charts.unity3d", false);
+
+			if (chartsBundle == null)
+			{
+				UnturnedLog.error("Unable to load chart colors");
+				return;
+			}
+
+			Texture2D heightStrip = chartsBundle.load<Texture2D>("Height_Strip");
+			Texture2D layerStrip = chartsBundle.load<Texture2D>("Layer_Strip");
+
+			chartsBundle.unload();
+
+			if (heightStrip == null || layerStrip == null)
+			{
+				UnturnedLog.error("Unable to find height and layer strip textures");
+				return;
+			}
+
+			CartographyVolume cartographyVolume = CartographyVolumeManager.Get().GetMainVolume();
+
+			int imageWidth;
+			int imageHeight;
+			float captureWidth;
+			float captureHeight;
+
+			float terrainMinHeight;
+			float terrainMaxHeight;
+
+			if (cartographyVolume != null)
+			{
+				Vector3 position;
+				Quaternion rotation;
+				cartographyVolume.GetSatelliteCaptureTransform(out position, out rotation);
+				satelliteCaptureTransform.SetPositionAndRotation(position, rotation);
+
+				Bounds worldBounds = cartographyVolume.CalculateWorldBounds();
+				terrainMinHeight = worldBounds.min.y;
+				terrainMaxHeight = worldBounds.max.y;
+
+				// X is left/right, Y is depth, and Z is up/down
+				Bounds localBounds = cartographyVolume.CalculateLocalBounds();
+				Vector3 size = localBounds.size;
+				imageWidth = Mathf.CeilToInt(size.x);
+				imageHeight = Mathf.CeilToInt(size.z);
+				captureWidth = size.x;
+				captureHeight = size.z;
+			}
+			else
+			{
+				imageWidth = size;
+				imageHeight = size;
+				captureWidth = size - (border * 2f);
+				captureHeight = size - (border * 2f);
+				satelliteCaptureTransform.position = new Vector3(0, 1028, 0);
+				satelliteCaptureTransform.rotation = Quaternion.Euler(90, 0, 0);
+
+				terrainMinHeight = SDG.Framework.Water.WaterVolumeManager.worldSeaLevel;
+				terrainMaxHeight = TERRAIN;
+			}
+
+			Texture2D texture = new Texture2D(imageWidth, imageHeight);
+			texture.name = "Chart";
+			texture.hideFlags = HideFlags.HideAndDontSave;
+
+			SetAllObjectsAndTreesActiveForSatelliteCapture();
+
+			GameObject terrainGO = new GameObject();
+			terrainGO.layer = LayerMasks.GROUND;
+
+			Color GetColor(float x, float y)
+			{
+				float normalizedX = x / imageWidth;
+				float normalizedY = y / imageHeight;
+				Vector3 localPosition = new Vector3((normalizedX - 0.5f) * captureWidth, (normalizedY - 0.5f) * captureHeight, 0);
+				Vector3 worldPosition = satelliteCaptureTransform.TransformPoint(localPosition);
+
+				EObjectChart chart;
+				RaycastHit hit;
+
+				FindChartHitLegacy(worldPosition, out chart, out hit);
+
+				Transform transform = hit.transform;
+				Vector3 point = hit.point;
+				if (transform == null)
+				{
+					transform = terrainGO.transform;
+					point = worldPosition;
+					point.y = LevelGround.getHeight(worldPosition);
+				}
+
+				int layer = transform.gameObject.layer;
+				if (chart == EObjectChart.GROUND)
+				{
+					layer = LayerMasks.GROUND;
+				}
+				else if (chart == EObjectChart.HIGHWAY)
+				{
+					layer = 0;
+				}
+				else if (chart == EObjectChart.ROAD)
+				{
+					layer = 1;
+				}
+				else if (chart == EObjectChart.STREET)
+				{
+					layer = 2;
+				}
+				else if (chart == EObjectChart.PATH)
+				{
+					layer = 3;
+				}
+				else if (chart == EObjectChart.LARGE)
+				{
+					layer = LayerMasks.LARGE;
+				}
+				else if (chart == EObjectChart.MEDIUM)
+				{
+					layer = LayerMasks.MEDIUM;
+				}
+				else if (chart == EObjectChart.CLIFF)
+				{
+					layer = 4;
+				}
+
+				Color color;
+
+				if (chart == EObjectChart.WATER)
+				{
+					color = heightStrip.GetPixel(0, 0);
+				}
+				else if (layer == LayerMasks.GROUND)
+				{
+					if (SDG.Framework.Water.WaterUtility.isPointUnderwater(point))
+					{
+						color = heightStrip.GetPixel(0, 0);
+					}
+					else
+					{
+						float sample = Mathf.InverseLerp(terrainMinHeight, terrainMaxHeight, point.y);
+						color = heightStrip.GetPixel((int) (sample * (heightStrip.width - 1)) + 1, 0);
+					}
+				}
+				else
+				{
+					color = layerStrip.GetPixel(layer, 0);
+				}
+
+				return color;
+			}
+
+			for (int x = 0; x < imageWidth; ++x)
+			{
+				for (int y = 0; y < imageHeight; ++y)
+				{
+					// Essentially bilinear sampling by averaging four points inside the pixel.
+					Color color = (GetColor(x + 0.25f, y + 0.25f) * 0.25f)
+						+ (GetColor(x + 0.25f, y + 0.75f) * 0.25f)
+						+ (GetColor(x + 0.75f, y + 0.25f) * 0.25f)
+						+ (GetColor(x + 0.75f, y + 0.75f) * 0.25f);
+					color.a = 1.0f;
+
+					texture.SetPixel(x, y, color);
+				}
+			}
+
+			texture.Apply();
+
+			RestorePreCaptureState();
+
+			DestroyImmediate(terrainGO);
+
+			byte[] bytes = texture.EncodeToPNG();
+			ReadWrite.writeBytes(Level.info.path + "/Chart_Legacy.png", false, false, bytes);
+
+			DestroyImmediate(texture);
+		}
+#if UNITY_EDITOR
+		public static void CompareChartImageCaptures()
+		{
+			System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
+			CaptureChartImageLegacy();
+			double legacySeconds = stopwatch.Elapsed.TotalSeconds;
+
+			stopwatch.Restart();
+			CaptureChartImage();
+			double seconds = stopwatch.Elapsed.TotalSeconds;
+
+			byte[] legacyBytes = ReadWrite.readBytes(Level.info.path + "/Chart_Legacy.png", false, false);
+			byte[] bytes = ReadWrite.readBytes(Level.info.path + "/Chart.png", false, false);
+			if (legacyBytes == null || bytes == null)
+			{
+				UnturnedLog.error("Unable to read chart images for comparison");
+				return;
+			}
+
+			Texture2D legacyTexture = new Texture2D(2, 2);
+			legacyTexture.hideFlags = HideFlags.HideAndDontSave;
+			legacyTexture.LoadImage(legacyBytes);
+
+			Texture2D texture = new Texture2D(2, 2);
+			texture.hideFlags = HideFlags.HideAndDontSave;
+			texture.LoadImage(bytes);
+
+			Color32[] legacyPixels = legacyTexture.GetPixels32();
+			Color32[] pixels = texture.GetPixels32();
+
+			DestroyImmediate(legacyTexture);
+			DestroyImmediate(texture);
+
+			if (legacyPixels.Length != pixels.Length)
+			{
+				UnturnedLog.error($"Chart images have different sizes: {legacyPixels.Length} and {pixels.Length} pixels");
+				return;
+			}
+
+			UnturnedLog.info($"Chart capture comparison: legacy took {legacySeconds:F1}s, new took {seconds:F1}s ({legacySeconds / seconds:F1}x faster)");
+		}
+#endif // UNITY_EDITOR
 
 		private IEnumerator ReturnToMainMenu()
 		{

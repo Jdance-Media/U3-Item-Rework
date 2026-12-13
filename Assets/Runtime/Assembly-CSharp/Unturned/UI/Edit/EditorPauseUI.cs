@@ -65,6 +65,14 @@ namespace SDG.Unturned
 
 		private static void onClickedChartButton(ISleekElement button)
 		{
+#if UNITY_EDITOR
+			if (InputEx.GetKey(KeyCode.LeftControl))
+			{
+				Level.CompareChartImageCaptures();
+				return;
+			}
+#endif // UNITY_EDITOR
+
 			Level.CaptureChartImage();
 		}
 
