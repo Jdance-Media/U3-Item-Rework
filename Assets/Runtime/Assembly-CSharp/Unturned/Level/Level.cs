@@ -6,6 +6,7 @@ using SDG.Framework.Devkit;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Unity.Collections;
 using UnityEngine;
 using Unturned.SystemEx;
 
@@ -553,7 +554,7 @@ namespace SDG.Unturned
 			}
 		}
 
-		[System.Obsolete]
+		[System.Obsolete("Marked for removal.")]
 		public static void remove(string name)
 		{
 			ReadWrite.deleteFolder("/Maps/" + name);
@@ -1490,51 +1491,71 @@ namespace SDG.Unturned
 			DestroyImmediate(texture);
 		}
 
-		private static void FindChartHit(Vector3 pos, out EObjectChart chart, out RaycastHit hit)
+		private static void FindChartHit(Vector3 pos, out ChartSurface surface, out RaycastHit hit)
 		{
 			Physics.Raycast(pos, Vector3.down, out hit, HEIGHT, RayMasks.CHART);
 
-			chart = EObjectChart.NONE;
-
-			ObjectAsset asset = LevelObjects.getAsset(hit.transform);
-			if (asset != null)
+			surface = GetChartSurface(hit);
+			if (surface.chart == EObjectChart.IGNORE)
 			{
-				chart = asset.chart;
-			}
-			else
-			{
-				ResourceSpawnpoint tree = LevelGround.FindResourceSpawnpointByTransform(hit.transform);
-				ResourceAsset treeAsset = tree?.asset;
-				if (treeAsset != null)
-				{
-					chart = treeAsset.chart;
-				}
-				else
-				{
-					if (hit.transform != null && hit.transform.gameObject.layer == LayerMasks.ENVIRONMENT)
-					{
-						Transform rootTransform = hit.transform.root;
-						Road road = LevelRoads.FindRoadByRootTransform(rootTransform);
-						if (road != null)
-						{
-							chart = road.GetChartMode();
-						}
-					}
-				}
-			}
-
-			if (chart == EObjectChart.IGNORE)
-			{
-				FindChartHit(hit.point + new Vector3(0.0f, -0.01f, 0.0f), out chart, out hit);
-			}
-			else
-			{
-				return;
+				FindChartHit(hit.point + new Vector3(0.0f, -0.01f, 0.0f), out surface, out hit);
 			}
 		}
 
+		private static EObjectChart FindChart(Transform transform)
+		{
+			ObjectAsset asset = LevelObjects.getAsset(transform);
+			if (asset != null)
+			{
+				return asset.chart;
+			}
+
+			ResourceSpawnpoint tree = LevelGround.FindResourceSpawnpointByTransform(transform);
+			ResourceAsset treeAsset = tree?.asset;
+			if (treeAsset != null)
+			{
+				return treeAsset.chart;
+			}
+
+			if (transform != null && transform.gameObject.layer == LayerMasks.ENVIRONMENT)
+			{
+				Road road = LevelRoads.FindRoadByRootTransform(transform.root);
+				if (road != null)
+				{
+					return road.GetChartMode();
+				}
+			}
+
+			return EObjectChart.NONE;
+		}
+
+		private struct ChartSurface
+		{
+			public EObjectChart chart;
+			public int layer;
+		}
+
+		private static readonly Dictionary<int, ChartSurface> chartSurfaces = new Dictionary<int, ChartSurface>();
+
+		private static ChartSurface GetChartSurface(RaycastHit hit)
+		{
+			if (chartSurfaces.TryGetValue(hit.colliderInstanceID, out ChartSurface surface))
+			{
+				return surface;
+			}
+
+			Transform transform = hit.transform;
+			surface.chart = FindChart(transform);
+			surface.layer = transform != null ? transform.gameObject.layer : LayerMasks.GROUND;
+			chartSurfaces.Add(hit.colliderInstanceID, surface);
+			return surface;
+		}
+
+		// Jdance 2026-12-12: Achieved a significant performance increase from batching raycasts
+		// that use worker threads alongside limiting engine calls.
 		public static void CaptureChartImage()
 		{
+			System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
 			Bundle chartsBundle = Bundles.getBundle(info.path + "/Charts.unity3d", false);
 
 			if (chartsBundle == null)
@@ -1602,31 +1623,40 @@ namespace SDG.Unturned
 
 			SetAllObjectsAndTreesActiveForSatelliteCapture();
 
-			GameObject terrainGO = new GameObject();
-			terrainGO.layer = LayerMasks.GROUND;
+			chartSurfaces.Clear();
 
-			Color GetColor(float x, float y)
+			int heightStripWidth = heightStrip.width;
+			int layerStripWidth = layerStrip.width;
+			Color[] heightColors = heightStrip.GetPixels(0, 0, heightStripWidth, 1);
+			Color[] layerColors = layerStrip.GetPixels(0, 0, layerStripWidth, 1);
+			Color[] columnPixels = new Color[imageHeight];
+
+			Vector3 corner = satelliteCaptureTransform.TransformPoint(new Vector3(captureWidth * -0.5f, captureHeight * -0.5f, 0));
+			Vector3 stepX = satelliteCaptureTransform.TransformVector(new Vector3(captureWidth / imageWidth, 0, 0));
+			Vector3 stepY = satelliteCaptureTransform.TransformVector(new Vector3(0, captureHeight / imageHeight, 0));
+
+			Vector3 GetSamplePosition(float x, float y)
 			{
-				float normalizedX = x / imageWidth;
-				float normalizedY = y / imageHeight;
-				Vector3 localPosition = new Vector3((normalizedX - 0.5f) * captureWidth, (normalizedY - 0.5f) * captureHeight, 0);
-				Vector3 worldPosition = satelliteCaptureTransform.TransformPoint(localPosition);
+				return corner + (stepX * x) + (stepY * y);
+			}
 
-				EObjectChart chart;
-				RaycastHit hit;
-
-				FindChartHit(worldPosition, out chart, out hit);
-
-				Transform transform = hit.transform;
-				Vector3 point = hit.point;
-				if (transform == null)
+			Color GetColor(Vector3 worldPosition, RaycastHit hit)
+			{
+				ChartSurface surface = GetChartSurface(hit);
+				if (surface.chart == EObjectChart.IGNORE)
 				{
-					transform = terrainGO.transform;
+					FindChartHit(hit.point + new Vector3(0.0f, -0.01f, 0.0f), out surface, out hit);
+				}
+
+				EObjectChart chart = surface.chart;
+				Vector3 point = hit.point;
+				if (hit.colliderInstanceID == 0)
+				{
 					point = worldPosition;
 					point.y = LevelGround.getHeight(worldPosition);
 				}
 
-				int layer = transform.gameObject.layer;
+				int layer = surface.layer;
 				if (chart == EObjectChart.GROUND)
 				{
 					layer = LayerMasks.GROUND;
@@ -1664,42 +1694,65 @@ namespace SDG.Unturned
 
 				if (chart == EObjectChart.WATER)
 				{
-					color = heightStrip.GetPixel(0, 0);
+					color = heightColors[0];
 				}
 				else if (layer == LayerMasks.GROUND)
 				{
 					if (SDG.Framework.Water.WaterUtility.isPointUnderwater(point))
 					{
-						color = heightStrip.GetPixel(0, 0);
+						color = heightColors[0];
 					}
 					else
 					{
 						float sample = Mathf.InverseLerp(terrainMinHeight, terrainMaxHeight, point.y);
-						color = heightStrip.GetPixel((int) (sample * (heightStrip.width - 1)) + 1, 0);
+						int heightIndex = (int) (sample * (heightStripWidth - 1)) + 1;
+						color = heightIndex < heightStripWidth ? heightColors[heightIndex] : heightStrip.GetPixel(heightIndex, 0);
 					}
 				}
 				else
 				{
-					color = layerStrip.GetPixel(layer, 0);
+					color = layer < layerStripWidth ? layerColors[layer] : layerStrip.GetPixel(layer, 0);
 				}
 
 				return color;
 			}
 
+			NativeArray<RaycastCommand> commands = new NativeArray<RaycastCommand>(imageHeight * 4, Allocator.Persistent);
+			NativeArray<RaycastHit> hits = new NativeArray<RaycastHit>(imageHeight * 4, Allocator.Persistent);
+			QueryParameters query = new QueryParameters(RayMasks.CHART);
+
 			for (int x = 0; x < imageWidth; ++x)
 			{
 				for (int y = 0; y < imageHeight; ++y)
 				{
+					int index = y * 4;
+					commands[index] = new RaycastCommand(GetSamplePosition(x + 0.25f, y + 0.25f), Vector3.down, query, HEIGHT);
+					commands[index + 1] = new RaycastCommand(GetSamplePosition(x + 0.25f, y + 0.75f), Vector3.down, query, HEIGHT);
+					commands[index + 2] = new RaycastCommand(GetSamplePosition(x + 0.75f, y + 0.25f), Vector3.down, query, HEIGHT);
+					commands[index + 3] = new RaycastCommand(GetSamplePosition(x + 0.75f, y + 0.75f), Vector3.down, query, HEIGHT);
+				}
+
+				RaycastCommand.ScheduleBatch(commands, hits, 512, 1).Complete();
+
+				for (int y = 0; y < imageHeight; ++y)
+				{
+					int index = y * 4;
+
 					// Essentially bilinear sampling by averaging four points inside the pixel.
-					Color color = (GetColor(x + 0.25f, y + 0.25f) * 0.25f)
-						+ (GetColor(x + 0.25f, y + 0.75f) * 0.25f)
-						+ (GetColor(x + 0.75f, y + 0.25f) * 0.25f)
-						+ (GetColor(x + 0.75f, y + 0.75f) * 0.25f);
+					Color color = (GetColor(commands[index].from, hits[index]) * 0.25f)
+						+ (GetColor(commands[index + 1].from, hits[index + 1]) * 0.25f)
+						+ (GetColor(commands[index + 2].from, hits[index + 2]) * 0.25f)
+						+ (GetColor(commands[index + 3].from, hits[index + 3]) * 0.25f);
 					color.a = 1.0f;
 
-					texture.SetPixel(x, y, color);
+					columnPixels[y] = color;
 				}
+
+				texture.SetPixels(x, 0, 1, imageHeight, columnPixels);
 			}
+
+			commands.Dispose();
+			hits.Dispose();
 
 			texture.Apply();
 
@@ -1709,6 +1762,7 @@ namespace SDG.Unturned
 			ReadWrite.writeBytes(Level.info.path + "/Chart.png", false, false, bytes);
 
 			DestroyImmediate(texture);
+			UnturnedLog.info($"Chart capture loop took {stopwatch.Elapsed.TotalSeconds:F1}s");
 		}
 
 		private IEnumerator ReturnToMainMenu()
