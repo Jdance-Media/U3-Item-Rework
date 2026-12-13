@@ -60,6 +60,14 @@ namespace SDG.Unturned
 
 		private static void onClickedMapButton(ISleekElement button)
 		{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			if (InputEx.GetKey(KeyCode.LeftControl))
+			{
+				Level.CompareSatelliteImageCaptures();
+				return;
+			}
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
+
 			Level.CaptureSatelliteImage();
 		}
 

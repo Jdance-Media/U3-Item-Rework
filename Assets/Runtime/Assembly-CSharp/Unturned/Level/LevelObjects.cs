@@ -594,6 +594,81 @@ namespace SDG.Unturned
 			return value;
 		}
 
+		private struct PendingLevelObject
+		{
+			public LevelObject levelObject;
+			public Vector3 point;
+			public Quaternion rotation;
+			public Vector3 scale;
+			public NetId netId;
+		}
+
+		private static void InstantiatePendingModels(List<PendingLevelObject> pendingObjects, LevelBatching levelBatching)
+		{
+			Dictionary<GameObject, List<int>> indicesByPrefab = new Dictionary<GameObject, List<int>>();
+			for (int index = 0; index < pendingObjects.Count; ++index)
+			{
+				GameObject modelPrefab = pendingObjects[index].levelObject.deferredModelPrefab;
+				if (modelPrefab == null)
+				{
+					continue;
+				}
+
+				if (!indicesByPrefab.TryGetValue(modelPrefab, out List<int> indices))
+				{
+					indices = new List<int>();
+					indicesByPrefab.Add(modelPrefab, indices);
+				}
+
+				indices.Add(index);
+			}
+
+			List<AsyncInstantiateOperation<GameObject>> operations = new List<AsyncInstantiateOperation<GameObject>>();
+			List<List<int>> operationIndices = new List<List<int>>();
+			foreach (KeyValuePair<GameObject, List<int>> pair in indicesByPrefab)
+			{
+				List<int> indices = pair.Value;
+				if (indices.Count < 2)
+				{
+					continue;
+				}
+
+				Vector3[] positions = new Vector3[indices.Count];
+				Quaternion[] rotations = new Quaternion[indices.Count];
+				for (int index = 0; index < indices.Count; ++index)
+				{
+					positions[index] = pendingObjects[indices[index]].point;
+					rotations[index] = pendingObjects[indices[index]].rotation;
+				}
+
+				operations.Add(Object.InstantiateAsync(pair.Key, indices.Count, positions, rotations));
+				operationIndices.Add(indices);
+			}
+
+			GameObject[] models = new GameObject[pendingObjects.Count];
+			for (int operationIndex = 0; operationIndex < operations.Count; ++operationIndex)
+			{
+				AsyncInstantiateOperation<GameObject> operation = operations[operationIndex];
+				operation.WaitForCompletion();
+
+				GameObject[] result = operation.Result;
+				List<int> indices = operationIndices[operationIndex];
+				for (int index = 0; index < indices.Count; ++index)
+				{
+					models[indices[index]] = result[index];
+				}
+			}
+
+			for (int index = 0; index < pendingObjects.Count; ++index)
+			{
+				PendingLevelObject pendingObject = pendingObjects[index];
+				LevelObject levelObject = pendingObject.levelObject;
+				levelObject.InstantiateModel(levelObject.deferredModelPrefab, models[index], pendingObject.point, pendingObject.rotation, pendingObject.scale, pendingObject.netId);
+				levelObject.deferredModelPrefab = null;
+				levelBatching?.AddLevelObject(levelObject);
+			}
+		}
+
 		public static void load()
 		{
 			_objects = new List<LevelObject>[Regions.WORLD_SIZE, Regions.WORLD_SIZE];
@@ -633,6 +708,7 @@ namespace SDG.Unturned
 				bool useEditorAssetRedirector = Level.isEditor && EditorAssetRedirector.HasRedirects;
 
 				LevelBatching levelBatching = Level.shouldUseLevelBatching ? LevelBatching.Get() : null;
+				List<PendingLevelObject> pendingObjects = new List<PendingLevelObject>();
 
 				if (version > 0)
 				{
@@ -757,7 +833,7 @@ namespace SDG.Unturned
 								if (GUID != System.Guid.Empty || id != 0)
 								{
 									NetId netId = LevelNetIdRegistry.GetRegularObjectNetId(x, y, index);
-									LevelObject levelObject = new LevelObject(point, rotation, scale, id, GUID, placementOrigin, instanceID, materialPaletteOverride, materialIndexOverride, netId, isOwnedCullingVolumeAllowed);
+									LevelObject levelObject = new LevelObject(point, rotation, scale, id, GUID, placementOrigin, instanceID, materialPaletteOverride, materialIndexOverride, netId, isOwnedCullingVolumeAllowed, true);
 
 									if (levelObject.asset == null && Assets.shouldLoadAnyAssets)
 									{
@@ -789,7 +865,20 @@ namespace SDG.Unturned
 
 									objects[regionAddX, regionAddY].Add(levelObject);
 
-									levelBatching?.AddLevelObject(levelObject);
+									if (levelObject.hasDeferredModel)
+									{
+										PendingLevelObject pendingObject = new PendingLevelObject();
+										pendingObject.levelObject = levelObject;
+										pendingObject.point = point;
+										pendingObject.rotation = rotation;
+										pendingObject.scale = scale;
+										pendingObject.netId = netId;
+										pendingObjects.Add(pendingObject);
+									}
+									else
+									{
+										levelBatching?.AddLevelObject(levelObject);
+									}
 
 									_total++;
 								}
@@ -801,6 +890,8 @@ namespace SDG.Unturned
 				hash = river.getHash();
 
 				river.closeRiver();
+
+				InstantiatePendingModels(pendingObjects, levelBatching);
 			}
 			else
 			{

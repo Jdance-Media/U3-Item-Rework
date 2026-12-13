@@ -1,0 +1,15 @@
+{
+  "Strings": {
+    "ServerCurationWebUrl_0": "https://smartlydressedgames.com/unturned-server-curation/insensitive-war-rp-denylist.dat"
+  },
+  "DateTimes": {},
+  "Booleans": {},
+  "Integers": {
+    "ServerCurationNextWebLinkId": 0,
+    "ServerCurationWebLinks": 1,
+    "ServerCurationWebId_0": -1,
+    "ServerCurationWebMode_0": 2,
+    "Newest_Announcement": 1795798733
+  },
+  "Flags": []
+}

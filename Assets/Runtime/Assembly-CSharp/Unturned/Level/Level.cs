@@ -1445,6 +1445,22 @@ namespace SDG.Unturned
 
 			onSatellitePostCapture?.Invoke();
 
+			RenderTexture downsampledRenderTexture = RenderTexture.GetTemporary(imageWidth, imageHeight);
+			Graphics.Blit(captureRenderTexture, downsampledRenderTexture);
+			RenderTexture.ReleaseTemporary(captureRenderTexture);
+
+			RenderTexture.active = downsampledRenderTexture;
+			Texture2D texture = new Texture2D(imageWidth, imageHeight, TextureFormat.RGBA32, false);
+			texture.name = "Satellite";
+			texture.hideFlags = HideFlags.HideAndDontSave;
+			texture.ReadPixels(new Rect(0, 0, imageWidth, imageHeight), 0, 0);
+			RenderTexture.ReleaseTemporary(downsampledRenderTexture);
+
+			OpaqueAlphaJob alphaJob = new OpaqueAlphaJob();
+			alphaJob.pixels = texture.GetPixelData<Color32>(0);
+			JobHandle alphaHandle = alphaJob.Schedule(alphaJob.pixels.Length, 16384);
+			JobHandle encodeHandle = ScheduleCaptureEncode(texture, Level.info.path + "/Map.png", alphaHandle);
+
 			RestorePreCaptureState();
 
 			GraphicsSettings.renderMode = mode;
@@ -1460,35 +1476,7 @@ namespace SDG.Unturned
 			LevelLighting.setSeaColor("_SpecularColor", col);
 			QualitySettings.lodBias = lod;
 
-			RenderTexture downsampledRenderTexture = RenderTexture.GetTemporary(imageWidth, imageHeight);
-			Graphics.Blit(captureRenderTexture, downsampledRenderTexture);
-			RenderTexture.ReleaseTemporary(captureRenderTexture);
-
-			RenderTexture.active = downsampledRenderTexture;
-			Texture2D texture = new Texture2D(imageWidth, imageHeight);
-			texture.name = "Satellite";
-			texture.hideFlags = HideFlags.HideAndDontSave;
-			texture.ReadPixels(new Rect(0, 0, imageWidth, imageHeight), 0, 0);
-			RenderTexture.ReleaseTemporary(downsampledRenderTexture);
-
-			for (int x = 0; x < texture.width; x++)
-			{
-				for (int y = 0; y < texture.height; y++)
-				{
-					Color color = texture.GetPixel(x, y);
-					if (color.a < 1)
-					{
-						color.a = 1;
-
-						texture.SetPixel(x, y, color);
-					}
-				}
-			}
-
-			texture.Apply();
-
-			byte[] bytes = texture.EncodeToPNG();
-			ReadWrite.writeBytes(Level.info.path + "/Map.png", false, false, bytes);
+			CompleteCaptureEncode(encodeHandle);
 
 			DestroyImmediate(texture);
 		}
@@ -1524,6 +1512,44 @@ namespace SDG.Unturned
 		{
 			public EObjectChart chart;
 			public int layer;
+
+			public int GetChartLayer()
+			{
+				if (chart == EObjectChart.GROUND)
+				{
+					return LayerMasks.GROUND;
+				}
+				else if (chart == EObjectChart.HIGHWAY)
+				{
+					return 0;
+				}
+				else if (chart == EObjectChart.ROAD)
+				{
+					return 1;
+				}
+				else if (chart == EObjectChart.STREET)
+				{
+					return 2;
+				}
+				else if (chart == EObjectChart.PATH)
+				{
+					return 3;
+				}
+				else if (chart == EObjectChart.LARGE)
+				{
+					return LayerMasks.LARGE;
+				}
+				else if (chart == EObjectChart.MEDIUM)
+				{
+					return LayerMasks.MEDIUM;
+				}
+				else if (chart == EObjectChart.CLIFF)
+				{
+					return 4;
+				}
+
+				return layer;
+			}
 		}
 
 		private struct ChartWaterVolume
@@ -1532,6 +1558,121 @@ namespace SDG.Unturned
 			public Matrix4x4 worldToLocal;
 			public Vector3 position;
 			public float sqrRadius;
+		}
+
+		[BurstCompile(CompileSynchronously = true)]
+		private struct ChartColorJob : IJobParallelFor
+		{
+			[ReadOnly]
+			public NativeArray<RaycastHit> hits;
+			[ReadOnly]
+			public NativeArray<ChartSurface> surfaces;
+			[ReadOnly]
+			public NativeArray<ChartWaterVolume> waterVolumes;
+			public int waterVolumeCount;
+			[ReadOnly]
+			public NativeArray<Color> heightColors;
+			[ReadOnly]
+			public NativeArray<Color> layerColors;
+			public float terrainMinHeight;
+			public float terrainMaxHeight;
+			public float highestWaterElevation;
+
+			public NativeArray<Color> pixels;
+			public NativeArray<bool> needsMainThread;
+
+			public void Execute(int y)
+			{
+				int index = y * 4;
+				if (TryGetColor(index, out Color color0) && TryGetColor(index + 1, out Color color1) && TryGetColor(index + 2, out Color color2) && TryGetColor(index + 3, out Color color3))
+				{
+					Color color = (color0 * 0.25f)
+						+ (color1 * 0.25f)
+						+ (color2 * 0.25f)
+						+ (color3 * 0.25f);
+					color.a = 1.0f;
+
+					pixels[y] = color;
+					needsMainThread[y] = false;
+				}
+				else
+				{
+					needsMainThread[y] = true;
+				}
+			}
+
+			private bool TryGetColor(int index, out Color color)
+			{
+				color = default;
+
+				RaycastHit hit = hits[index];
+				if (hit.colliderInstanceID == 0)
+				{
+					return false;
+				}
+
+				ChartSurface surface = surfaces[index];
+				int layer = surface.GetChartLayer();
+
+				if (surface.chart == EObjectChart.WATER)
+				{
+					color = heightColors[0];
+					return true;
+				}
+
+				if (layer == LayerMasks.GROUND)
+				{
+					Vector3 point = hit.point;
+					if (point.y < highestWaterElevation && IsPointUnderwater(point))
+					{
+						color = heightColors[0];
+						return true;
+					}
+
+					float sample = Mathf.InverseLerp(terrainMinHeight, terrainMaxHeight, point.y);
+					int heightIndex = (int) (sample * (heightColors.Length - 1)) + 1;
+					if (heightIndex >= heightColors.Length)
+					{
+						return false;
+					}
+
+					color = heightColors[heightIndex];
+					return true;
+				}
+
+				if (layer >= layerColors.Length)
+				{
+					return false;
+				}
+
+				color = layerColors[layer];
+				return true;
+			}
+
+			private bool IsPointUnderwater(Vector3 point)
+			{
+				for (int index = 0; index < waterVolumeCount; ++index)
+				{
+					ChartWaterVolume waterVolume = waterVolumes[index];
+					if (waterVolume.shape == ELevelVolumeShape.Sphere)
+					{
+						if ((point - waterVolume.position).sqrMagnitude < waterVolume.sqrRadius)
+						{
+							return true;
+						}
+					}
+					else
+					{
+						Vector3 localPosition = waterVolume.worldToLocal.MultiplyPoint3x4(point);
+						if (Mathf.Abs(localPosition.x) < 0.5f && Mathf.Abs(localPosition.y) < 0.5f && Mathf.Abs(localPosition.z) < 0.5f)
+						{
+							return true;
+						}
+					}
+				}
+
+				return false;
+			}
 		}
 
 		private static readonly Dictionary<int, ChartSurface> chartSurfaces = new Dictionary<int, ChartSurface>();
@@ -1573,6 +1714,68 @@ namespace SDG.Unturned
 				RaycastCommand command = template;
 				command.from = corner + (stepX * sampleX) + (stepY * sampleY);
 				commands[index] = command;
+			}
+		}
+
+		[BurstCompile(CompileSynchronously = true)]
+		private struct OpaqueAlphaJob : IJobParallelFor
+		{
+			public NativeArray<Color32> pixels;
+
+			public void Execute(int index)
+			{
+				Color32 pixel = pixels[index];
+				pixel.a = 255;
+				pixels[index] = pixel;
+			}
+		}
+
+		private static NativeArray<byte> capturePngBytes;
+
+		private struct CaptureEncodeJob : IJob
+		{
+			[ReadOnly]
+			public NativeArray<byte> pixels;
+			public UnityEngine.Experimental.Rendering.GraphicsFormat format;
+			public uint width;
+			public uint height;
+
+			[DeallocateOnJobCompletion]
+			public NativeArray<char> path;
+
+			public unsafe void Execute()
+			{
+				capturePngBytes = ImageConversion.EncodeNativeArrayToPNG(pixels, format, width, height);
+
+				byte* buffer = (byte*) Unity.Collections.LowLevel.Unsafe.NativeArrayUnsafeUtility.GetUnsafeBufferPointerWithoutChecks(capturePngBytes);
+				using (FileStream stream = new FileStream(new string(path.ToArray()), FileMode.Create))
+				using (UnmanagedMemoryStream source = new UnmanagedMemoryStream(buffer, capturePngBytes.Length))
+				{
+					source.CopyTo(stream);
+				}
+			}
+		}
+
+		private static JobHandle ScheduleCaptureEncode(Texture2D texture, string path, JobHandle dependsOn = default)
+		{
+			CaptureEncodeJob encodeJob = new CaptureEncodeJob();
+			encodeJob.pixels = texture.GetPixelData<byte>(0);
+			encodeJob.format = texture.graphicsFormat;
+			encodeJob.width = (uint) texture.width;
+			encodeJob.height = (uint) texture.height;
+			encodeJob.path = new NativeArray<char>(path.ToCharArray(), Allocator.TempJob);
+			capturePngBytes = default;
+			JobHandle encodeHandle = encodeJob.Schedule(dependsOn);
+			JobHandle.ScheduleBatchedJobs();
+			return encodeHandle;
+		}
+
+		private static void CompleteCaptureEncode(JobHandle encodeHandle)
+		{
+			encodeHandle.Complete();
+			if (capturePngBytes.IsCreated)
+			{
+				capturePngBytes.Dispose();
 			}
 		}
 
@@ -1642,7 +1845,7 @@ namespace SDG.Unturned
 				terrainMaxHeight = TERRAIN;
 			}
 
-			Texture2D texture = new Texture2D(imageWidth, imageHeight);
+			Texture2D texture = new Texture2D(imageWidth, imageHeight, TextureFormat.RGBA32, false);
 			texture.name = "Chart";
 			texture.hideFlags = HideFlags.HideAndDontSave;
 
@@ -1729,39 +1932,7 @@ namespace SDG.Unturned
 					point.y = LevelGround.getHeight(worldPosition);
 				}
 
-				int layer = surface.layer;
-				if (chart == EObjectChart.GROUND)
-				{
-					layer = LayerMasks.GROUND;
-				}
-				else if (chart == EObjectChart.HIGHWAY)
-				{
-					layer = 0;
-				}
-				else if (chart == EObjectChart.ROAD)
-				{
-					layer = 1;
-				}
-				else if (chart == EObjectChart.STREET)
-				{
-					layer = 2;
-				}
-				else if (chart == EObjectChart.PATH)
-				{
-					layer = 3;
-				}
-				else if (chart == EObjectChart.LARGE)
-				{
-					layer = LayerMasks.LARGE;
-				}
-				else if (chart == EObjectChart.MEDIUM)
-				{
-					layer = LayerMasks.MEDIUM;
-				}
-				else if (chart == EObjectChart.CLIFF)
-				{
-					layer = 4;
-				}
+				int layer = surface.GetChartLayer();
 
 				Color color;
 
@@ -1800,6 +1971,26 @@ namespace SDG.Unturned
 			ChartSurface[] surfaces = new ChartSurface[imageHeight * 4];
 			QueryParameters query = new QueryParameters(RayMasks.CHART);
 
+			NativeArray<ChartSurface> nativeSurfaces = new NativeArray<ChartSurface>(imageHeight * 4, Allocator.Persistent);
+			NativeArray<ChartWaterVolume> nativeWaterVolumes = new NativeArray<ChartWaterVolume>(Mathf.Max(waterVolumeCount, 1), Allocator.Persistent);
+			NativeArray<ChartWaterVolume>.Copy(waterVolumes, nativeWaterVolumes, waterVolumeCount);
+			NativeArray<Color> nativeHeightColors = new NativeArray<Color>(heightColors, Allocator.Persistent);
+			NativeArray<Color> nativeLayerColors = new NativeArray<Color>(layerColors, Allocator.Persistent);
+			NativeArray<Color> nativePixels = new NativeArray<Color>(imageHeight, Allocator.Persistent);
+			NativeArray<bool> needsMainThread = new NativeArray<bool>(imageHeight, Allocator.Persistent);
+
+			ChartColorJob colorJob = new ChartColorJob();
+			colorJob.surfaces = nativeSurfaces;
+			colorJob.waterVolumes = nativeWaterVolumes;
+			colorJob.waterVolumeCount = waterVolumeCount;
+			colorJob.heightColors = nativeHeightColors;
+			colorJob.layerColors = nativeLayerColors;
+			colorJob.terrainMinHeight = terrainMinHeight;
+			colorJob.terrainMaxHeight = terrainMaxHeight;
+			colorJob.highestWaterElevation = highestWaterElevation;
+			colorJob.pixels = nativePixels;
+			colorJob.needsMainThread = needsMainThread;
+
 			ChartRaycastCommandsJob commandsJob = new ChartRaycastCommandsJob();
 			commandsJob.template = new RaycastCommand(Vector3.zero, Vector3.down, query, HEIGHT);
 			commandsJob.corner = corner;
@@ -1813,6 +2004,9 @@ namespace SDG.Unturned
 				JobHandle commandsHandle = commandsJob.Schedule(columnCommands.Length, 1024);
 				return RaycastCommand.ScheduleBatch(columnCommands, columnHits, 512, 1, commandsHandle);
 			}
+
+			int lastColliderInstanceID = 0;
+			ChartSurface lastSurface = GetChartSurface(default);
 
 			JobHandle handle = ScheduleColumn(0, commands, hits);
 
@@ -1830,8 +2024,15 @@ namespace SDG.Unturned
 				int recastCount = 0;
 				for (int index = 0; index < hits.Length; ++index)
 				{
-					surfaces[index] = GetChartSurface(hits[index]);
-					if (surfaces[index].chart == EObjectChart.IGNORE)
+					RaycastHit hit = hits[index];
+					if (hit.colliderInstanceID != lastColliderInstanceID)
+					{
+						lastColliderInstanceID = hit.colliderInstanceID;
+						lastSurface = GetChartSurface(hit);
+					}
+
+					surfaces[index] = lastSurface;
+					if (lastSurface.chart == EObjectChart.IGNORE)
 					{
 						recastIndices[recastCount] = index;
 						++recastCount;
@@ -1865,8 +2066,17 @@ namespace SDG.Unturned
 					recastCount = remainingCount;
 				}
 
+				nativeSurfaces.CopyFrom(surfaces);
+				colorJob.hits = hits;
+				colorJob.Schedule(imageHeight, 64).Complete();
+
 				for (int y = 0; y < imageHeight; ++y)
 				{
+					if (!needsMainThread[y])
+					{
+						continue;
+					}
+
 					int index = y * 4;
 
 					// Essentially bilinear sampling by averaging four points inside the pixel.
@@ -1876,9 +2086,10 @@ namespace SDG.Unturned
 						+ (GetColor(commands[index + 3].from, hits[index + 3], surfaces[index + 3]) * 0.25f);
 					color.a = 1.0f;
 
-					columnPixels[y] = color;
+					nativePixels[y] = color;
 				}
 
+				nativePixels.CopyTo(columnPixels);
 				texture.SetPixels(x, 0, 1, imageHeight, columnPixels);
 
 				(commands, nextCommands) = (nextCommands, commands);
@@ -1892,18 +2103,143 @@ namespace SDG.Unturned
 			nextHits.Dispose();
 			recastCommands.Dispose();
 			recastHits.Dispose();
+			nativeSurfaces.Dispose();
+			nativeWaterVolumes.Dispose();
+			nativeHeightColors.Dispose();
+			nativeLayerColors.Dispose();
+			nativePixels.Dispose();
+			needsMainThread.Dispose();
 
-			texture.Apply();
+			JobHandle encodeHandle = ScheduleCaptureEncode(texture, Level.info.path + "/Chart.png");
 
 			RestorePreCaptureState();
 
-			byte[] bytes = texture.EncodeToPNG();
-			ReadWrite.writeBytes(Level.info.path + "/Chart.png", false, false, bytes);
+			CompleteCaptureEncode(encodeHandle);
 
 			DestroyImmediate(texture);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 			UnturnedLog.info($"Chart capture loop took {stopwatch.Elapsed.TotalSeconds:F1}s");
 #endif // UNITY_EDITOR || DEVELOPMENT_BUILD
+		}
+
+		public static void CaptureSatelliteImageLegacy()
+		{
+			CartographyVolume cartographyVolume = CartographyVolumeManager.Get().GetMainVolume();
+
+			int imageWidth;
+			int imageHeight;
+
+			if (cartographyVolume != null)
+			{
+				Vector3 position;
+				Quaternion rotation;
+				cartographyVolume.GetSatelliteCaptureTransform(out position, out rotation);
+				satelliteCaptureTransform.SetPositionAndRotation(position, rotation);
+
+				// X is left/right, Y is depth, and Z is up/down
+				Bounds localBounds = cartographyVolume.CalculateLocalBounds();
+				Vector3 size = localBounds.size;
+				imageWidth = Mathf.CeilToInt(size.x);
+				imageHeight = Mathf.CeilToInt(size.z);
+
+				// orthographicSize is half of the vertical capture size.
+				satelliteCaptureCamera.aspect = size.x / size.z;
+				satelliteCaptureCamera.orthographicSize = size.z * 0.5f;
+			}
+			else
+			{
+				imageWidth = size;
+				imageHeight = size;
+				satelliteCaptureTransform.position = new Vector3(0, 1028, 0);
+				satelliteCaptureTransform.rotation = Quaternion.Euler(90, 0, 0);
+				satelliteCaptureCamera.orthographicSize = (size / 2) - border;
+				satelliteCaptureCamera.aspect = 1.0f;
+			}
+
+			// 2x resolution so we can downsample to final resolution.
+			RenderTexture captureRenderTexture = RenderTexture.GetTemporary(imageWidth * 2, imageHeight * 2, 32);
+			captureRenderTexture.name = "Satellite";
+			captureRenderTexture.filterMode = FilterMode.Bilinear; // Bilinear downsampling.
+			satelliteCaptureCamera.targetTexture = captureRenderTexture;
+
+			bool fog = RenderSettings.fog;
+			UnityEngine.Rendering.AmbientMode ambientMode = RenderSettings.ambientMode;
+			Color ambientSkyColor = RenderSettings.ambientSkyColor;
+			Color ambientEquatorColor = RenderSettings.ambientEquatorColor;
+			Color ambientGroundColor = RenderSettings.ambientGroundColor;
+
+			float lod = QualitySettings.lodBias;
+			float spec = LevelLighting.getSeaFloat("_Shininess");
+			Color col = LevelLighting.getSeaColor("_SpecularColor");
+
+			ERenderMode mode = GraphicsSettings.renderMode;
+			GraphicsSettings.renderMode = ERenderMode.FORWARD;
+			GraphicsSettings.apply("capturing satellite");
+
+			RenderSettings.fog = false;
+			RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+			RenderSettings.ambientSkyColor = Palette.AMBIENT;
+			RenderSettings.ambientEquatorColor = Palette.AMBIENT;
+			RenderSettings.ambientGroundColor = Palette.AMBIENT;
+
+			LevelLighting.setSeaFloat("_Shininess", 500);
+			LevelLighting.setSeaColor("_SpecularColor", Color.black);
+			QualitySettings.lodBias = float.MaxValue;
+
+			SetAllObjectsAndTreesActiveForSatelliteCapture();
+
+			onSatellitePreCapture?.Invoke();
+
+			satelliteCaptureCamera.Render();
+
+			onSatellitePostCapture?.Invoke();
+
+			RestorePreCaptureState();
+
+			GraphicsSettings.renderMode = mode;
+			GraphicsSettings.apply("finished capturing satellite");
+
+			RenderSettings.fog = fog;
+			RenderSettings.ambientMode = ambientMode;
+			RenderSettings.ambientSkyColor = ambientSkyColor;
+			RenderSettings.ambientEquatorColor = ambientEquatorColor;
+			RenderSettings.ambientGroundColor = ambientGroundColor;
+
+			LevelLighting.setSeaFloat("_Shininess", spec);
+			LevelLighting.setSeaColor("_SpecularColor", col);
+			QualitySettings.lodBias = lod;
+
+			RenderTexture downsampledRenderTexture = RenderTexture.GetTemporary(imageWidth, imageHeight);
+			Graphics.Blit(captureRenderTexture, downsampledRenderTexture);
+			RenderTexture.ReleaseTemporary(captureRenderTexture);
+
+			RenderTexture.active = downsampledRenderTexture;
+			Texture2D texture = new Texture2D(imageWidth, imageHeight);
+			texture.name = "Satellite";
+			texture.hideFlags = HideFlags.HideAndDontSave;
+			texture.ReadPixels(new Rect(0, 0, imageWidth, imageHeight), 0, 0);
+			RenderTexture.ReleaseTemporary(downsampledRenderTexture);
+
+			for (int x = 0; x < texture.width; x++)
+			{
+				for (int y = 0; y < texture.height; y++)
+				{
+					Color color = texture.GetPixel(x, y);
+					if (color.a < 1)
+					{
+						color.a = 1;
+
+						texture.SetPixel(x, y, color);
+					}
+				}
+			}
+
+			texture.Apply();
+
+			byte[] bytes = texture.EncodeToPNG();
+			ReadWrite.writeBytes(Level.info.path + "/Map_Legacy.png", false, false, bytes);
+
+			DestroyImmediate(texture);
 		}
 
 		private static void FindChartHitLegacy(Vector3 pos, out EObjectChart chart, out RaycastHit hit)
@@ -2139,11 +2475,29 @@ namespace SDG.Unturned
 			CaptureChartImage();
 			double seconds = stopwatch.Elapsed.TotalSeconds;
 
-			byte[] legacyBytes = ReadWrite.readBytes(Level.info.path + "/Chart_Legacy.png", false, false);
-			byte[] bytes = ReadWrite.readBytes(Level.info.path + "/Chart.png", false, false);
+			LogCaptureComparison("Chart", "/Chart_Legacy.png", "/Chart.png", legacySeconds, seconds);
+		}
+
+		public static void CompareSatelliteImageCaptures()
+		{
+			System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
+			CaptureSatelliteImageLegacy();
+			double legacySeconds = stopwatch.Elapsed.TotalSeconds;
+
+			stopwatch.Restart();
+			CaptureSatelliteImage();
+			double seconds = stopwatch.Elapsed.TotalSeconds;
+
+			LogCaptureComparison("Satellite", "/Map_Legacy.png", "/Map.png", legacySeconds, seconds);
+		}
+
+		private static void LogCaptureComparison(string name, string legacyFileName, string fileName, double legacySeconds, double seconds)
+		{
+			byte[] legacyBytes = ReadWrite.readBytes(Level.info.path + legacyFileName, false, false);
+			byte[] bytes = ReadWrite.readBytes(Level.info.path + fileName, false, false);
 			if (legacyBytes == null || bytes == null)
 			{
-				UnturnedLog.error("Unable to read chart images for comparison");
+				UnturnedLog.error($"Unable to read {name} images for comparison");
 				return;
 			}
 
@@ -2163,11 +2517,11 @@ namespace SDG.Unturned
 
 			if (legacyPixels.Length != pixels.Length)
 			{
-				UnturnedLog.error($"Chart images have different sizes: {legacyPixels.Length} and {pixels.Length} pixels");
+				UnturnedLog.error($"{name} images have different sizes: {legacyPixels.Length} and {pixels.Length} pixels");
 				return;
 			}
 
-			UnturnedLog.info($"Chart capture comparison: legacy took {legacySeconds:F1}s, new took {seconds:F1}s ({legacySeconds / seconds:F1}x faster)");
+			UnturnedLog.info($"{name} capture comparison: legacy took {legacySeconds:F1}s, new took {seconds:F1}s ({legacySeconds / seconds:F1}x faster)");
 		}
 #endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
@@ -2201,8 +2555,28 @@ namespace SDG.Unturned
 			isExiting = false;
 		}
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		private static System.Diagnostics.Stopwatch loadingStopwatch = new System.Diagnostics.Stopwatch();
+		private static double loadingTotalSeconds;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
+
+		[System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+		private static void LogLoadingStep(string name)
+		{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			double seconds = loadingStopwatch.Elapsed.TotalSeconds;
+			loadingTotalSeconds += seconds;
+			UnturnedLog.info($"Level loading step \"{name}\" took {seconds:F2}s");
+			loadingStopwatch.Restart();
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
+		}
+
 		public IEnumerator init(int id)
 		{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			loadingStopwatch.Restart();
+			loadingTotalSeconds = 0.0;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 			LevelNavigation.load();
 
 			if (shouldUseLevelBatching)
@@ -2214,6 +2588,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded navigation.");
 #endif
 
+			LogLoadingStep("Navigation");
 			LoadingUI.NotifyLevelLoadingProgress(1 / STEPS);
 			yield return null;
 
@@ -2223,6 +2598,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded objects.");
 #endif
 
+			LogLoadingStep("Objects");
 			LoadingUI.NotifyLevelLoadingProgress(2 / STEPS);
 			yield return null;
 
@@ -2232,6 +2608,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded lighting.");
 #endif
 
+			LogLoadingStep("Lighting");
 			LoadingUI.NotifyLevelLoadingProgress(3 / STEPS);
 			yield return null;
 
@@ -2241,6 +2618,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded ground.");
 #endif
 
+			LogLoadingStep("Ground");
 			LoadingUI.NotifyLevelLoadingProgress(4 / STEPS);
 			yield return null;
 
@@ -2250,6 +2628,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded roads.");
 #endif
 
+			LogLoadingStep("Roads");
 			LoadingUI.NotifyLevelLoadingProgress(5 / STEPS);
 			yield return null;
 
@@ -2259,6 +2638,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded nodes.");
 #endif
 
+			LogLoadingStep("Nodes");
 			LoadingUI.NotifyLevelLoadingProgress(6 / STEPS);
 			yield return null;
 
@@ -2268,6 +2648,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded items.");
 #endif
 
+			LogLoadingStep("Items");
 			LoadingUI.NotifyLevelLoadingProgress(7 / STEPS);
 			yield return null;
 
@@ -2277,6 +2658,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded players.");
 #endif
 
+			LogLoadingStep("Players");
 			LoadingUI.NotifyLevelLoadingProgress(8 / STEPS);
 			yield return null;
 
@@ -2286,6 +2668,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded zombies.");
 #endif
 
+			LogLoadingStep("Zombies");
 			LoadingUI.NotifyLevelLoadingProgress(9 / STEPS);
 			yield return null;
 
@@ -2295,6 +2678,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded vehicles.");
 #endif
 
+			LogLoadingStep("Vehicles");
 			LoadingUI.NotifyLevelLoadingProgress(10 / STEPS);
 			yield return null;
 
@@ -2304,6 +2688,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded animals.");
 #endif
 
+			LogLoadingStep("Animals");
 			LoadingUI.NotifyLevelLoadingProgress(11 / STEPS);
 			yield return null;
 
@@ -2313,6 +2698,7 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded visibility.");
 #endif
 
+			LogLoadingStep("Visibility");
 			LoadingUI.NotifyLevelLoadingProgress(12 / STEPS);
 			yield return null;
 
@@ -2321,6 +2707,7 @@ namespace SDG.Unturned
 
 			loadingSteps?.Invoke();
 
+			LogLoadingStep("loadingSteps");
 			LoadingUI.NotifyLevelLoadingProgress(13 / STEPS);
 			yield return null;
 
@@ -2353,6 +2740,7 @@ namespace SDG.Unturned
 			CullingVolumeManager.Get().RefreshOverlappingObjects();
 #endif // !DEDICATED_SERVER
 
+			LogLoadingStep("Legacy conversion and culling volumes");
 			LoadingUI.NotifyLevelLoadingProgress(14 / STEPS);
 			yield return null;
 
@@ -2360,11 +2748,13 @@ namespace SDG.Unturned
 			{
 				LevelBatching.Get()?.ApplyTextureAtlas();
 
+				LogLoadingStep("Texture atlas");
 				LoadingUI.NotifyLevelLoadingProgress(15 / STEPS);
 				yield return null;
 
 				LevelBatching.Get()?.ApplyStaticBatching();
 
+				LogLoadingStep("Static batching");
 				LoadingUI.NotifyLevelLoadingProgress(16 / STEPS);
 				yield return null;
 			}
@@ -2394,12 +2784,14 @@ namespace SDG.Unturned
 
 			Physics.gravity = new Vector3(0, info.configData.Gravity, 0);
 
+			LogLoadingStep("Static volumes and hashes");
 			LoadingUI.NotifyLevelLoadingProgress(17 / STEPS);
 			yield return null;
 
 			Resources.UnloadUnusedAssets();
 			System.GC.Collect();
 
+			LogLoadingStep("Unload unused assets");
 			LoadingUI.NotifyLevelLoadingProgress(18 / STEPS);
 			yield return null;
 
@@ -2436,21 +2828,26 @@ namespace SDG.Unturned
 #endif
 			}
 
+			LogLoadingStep("Editor objects");
 			yield return null;
 
 			onPrePreLevelLoaded?.Invoke(id);
+			LogLoadingStep("onPrePreLevelLoaded");
 
 			yield return null;
 
 			onPreLevelLoaded?.Invoke(id);
+			LogLoadingStep("onPreLevelLoaded");
 
 			yield return null;
 
 			onLevelLoaded?.Invoke(id);
+			LogLoadingStep("onLevelLoaded");
 
 			yield return null;
 
 			onPostLevelLoaded?.Invoke(id);
+			LogLoadingStep("onPostLevelLoaded");
 
 			yield return null;
 
@@ -2490,6 +2887,7 @@ namespace SDG.Unturned
 				}
 			}
 
+			LogLoadingStep("Hardcoded special events");
 			LoadingUI.NotifyLevelLoadingProgress(19 / STEPS);
 			yield return null;
 
@@ -2498,6 +2896,9 @@ namespace SDG.Unturned
 				SpawnTableTool.LogAllSpawnTables();
 			}
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			UnturnedLog.info($"Level loading took {loadingTotalSeconds:F2}s");
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 			_isLoaded = true;
 			isLoadingContent = false;
 

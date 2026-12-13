@@ -633,6 +633,10 @@ namespace SDG.Unturned
 		{ }
 
 		internal LevelObject(Vector3 newPoint, Quaternion newRotation, Vector3 newScale, ushort newID, System.Guid newGUID, ELevelObjectPlacementOrigin newPlacementOrigin, uint newInstanceID, AssetReference<MaterialPaletteAsset> customMaterialOverride, int materialIndexOverride, NetId netId, bool isOwnedCullingVolumeAllowed)
+			: this(newPoint, newRotation, newScale, newID, newGUID, newPlacementOrigin, newInstanceID, customMaterialOverride, materialIndexOverride, netId, isOwnedCullingVolumeAllowed, false)
+		{ }
+
+		internal LevelObject(Vector3 newPoint, Quaternion newRotation, Vector3 newScale, ushort newID, System.Guid newGUID, ELevelObjectPlacementOrigin newPlacementOrigin, uint newInstanceID, AssetReference<MaterialPaletteAsset> customMaterialOverride, int materialIndexOverride, NetId netId, bool isOwnedCullingVolumeAllowed, bool shouldDeferModel)
 		{
 			_id = newID;
 			_GUID = newGUID;
@@ -675,11 +679,29 @@ namespace SDG.Unturned
 
 			GameObject modelPrefab = asset.GetOrLoadModel(Level.isEditor);
 
+			if (shouldDeferModel)
+			{
+				deferredModelPrefab = modelPrefab;
+				hasDeferredModel = true;
+				return;
+			}
+
+			InstantiateModel(modelPrefab, null, newPoint, newRotation, newScale, netId);
+		}
+
+		internal GameObject deferredModelPrefab;
+		internal bool hasDeferredModel;
+
+		internal void InstantiateModel(GameObject modelPrefab, GameObject modelGameObject, Vector3 newPoint, Quaternion newRotation, Vector3 newScale, NetId netId)
+		{
 			if (Dedicator.IsDedicatedServer)
 			{
 				if (modelPrefab != null)
 				{
-					GameObject modelGameObject = Object.Instantiate(modelPrefab, newPoint, newRotation);
+					if (modelGameObject == null)
+					{
+						modelGameObject = Object.Instantiate(modelPrefab, newPoint, newRotation);
+					}
 					_transform = modelGameObject.transform;
 					modelGameObject.name = asset.name;
 					modelGameObject.GetOrAddComponent<LevelObjectRefComponent>().levelObjectOwner = this;
@@ -702,7 +724,10 @@ namespace SDG.Unturned
 			}
 			else if (modelPrefab != null)
 			{
-				GameObject modelGameObject = Object.Instantiate(modelPrefab, newPoint, newRotation);
+				if (modelGameObject == null)
+				{
+					modelGameObject = Object.Instantiate(modelPrefab, newPoint, newRotation);
+				}
 				_transform = modelGameObject.transform;
 				modelGameObject.name = asset.name;
 				modelGameObject.GetOrAddComponent<LevelObjectRefComponent>().levelObjectOwner = this;

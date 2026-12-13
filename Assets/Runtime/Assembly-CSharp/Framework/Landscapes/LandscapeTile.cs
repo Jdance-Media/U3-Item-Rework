@@ -197,6 +197,35 @@ namespace SDG.Framework.Landscapes
 			ReadHoles();
 		}
 
+		private static byte[] tileFileBuffer;
+
+		private static byte[] ReadTileFile(Stream stream, int count)
+		{
+			if (tileFileBuffer == null || tileFileBuffer.Length < count)
+			{
+				tileFileBuffer = new byte[count];
+			}
+
+			int totalBytesRead = 0;
+			while (totalBytesRead < count)
+			{
+				int bytesRead = stream.Read(tileFileBuffer, totalBytesRead, count - totalBytesRead);
+				if (bytesRead < 1)
+				{
+					break;
+				}
+
+				totalBytesRead += bytesRead;
+			}
+
+			for (int index = totalBytesRead; index < count; ++index)
+			{
+				tileFileBuffer[index] = byte.MaxValue;
+			}
+
+			return tileFileBuffer;
+		}
+
 		public virtual void readHeightmaps()
 		{
 			readHeightmap("_Source", heightmap);
@@ -217,11 +246,15 @@ namespace SDG.Framework.Landscapes
 			using (FileStream stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
 			using (SHA1Stream hashStream = new SHA1Stream(stream))
 			{
+				byte[] buffer = ReadTileFile(hashStream, Landscape.HEIGHTMAP_RESOLUTION * Landscape.HEIGHTMAP_RESOLUTION * 2);
+				int bufferIndex = 0;
+
 				for (int x = 0; x < Landscape.HEIGHTMAP_RESOLUTION; x++)
 				{
 					for (int y = 0; y < Landscape.HEIGHTMAP_RESOLUTION; y++)
 					{
-						ushort raw = (ushort) ((hashStream.ReadByte() << 8) | hashStream.ReadByte());
+						ushort raw = (ushort) ((buffer[bufferIndex] << 8) | buffer[bufferIndex + 1]);
+						bufferIndex += 2;
 						float height = raw / (float) ushort.MaxValue;
 
 						heightmap[x, y] = height;
@@ -256,13 +289,17 @@ namespace SDG.Framework.Landscapes
 			using (FileStream stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
 			using (SHA1Stream hashStream = new SHA1Stream(stream))
 			{
+				byte[] buffer = ReadTileFile(hashStream, Landscape.SPLATMAP_RESOLUTION * Landscape.SPLATMAP_RESOLUTION * Landscape.SPLATMAP_LAYERS);
+				int bufferIndex = 0;
+
 				for (int x = 0; x < Landscape.SPLATMAP_RESOLUTION; x++)
 				{
 					for (int y = 0; y < Landscape.SPLATMAP_RESOLUTION; y++)
 					{
 						for (int layer = 0; layer < Landscape.SPLATMAP_LAYERS; layer++)
 						{
-							byte raw = (byte) hashStream.ReadByte();
+							byte raw = buffer[bufferIndex];
+							++bufferIndex;
 							float splat = raw / (float) byte.MaxValue;
 
 							splatmap[x, y, layer] = splat;
@@ -289,13 +326,16 @@ namespace SDG.Framework.Landscapes
 			using (FileStream stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
 			using (SHA1Stream hashStream = new SHA1Stream(stream))
 			{
-				int version = hashStream.ReadByte();
+				byte[] buffer = ReadTileFile(hashStream, 1 + (Landscape.HOLES_RESOLUTION * Landscape.HOLES_RESOLUTION / 8));
+				int version = buffer[0];
+				int bufferIndex = 1;
 
 				for (int x = 0; x < Landscape.HOLES_RESOLUTION; ++x)
 				{
 					for (int y = 0; y < Landscape.HOLES_RESOLUTION; y += 8)
 					{
-						byte value = (byte) hashStream.ReadByte();
+						byte value = buffer[bufferIndex];
+						++bufferIndex;
 						for (int offset = 0; offset < 8; ++offset)
 						{
 							holes[x, y + offset] = (value & (1 << offset)) > 0;
