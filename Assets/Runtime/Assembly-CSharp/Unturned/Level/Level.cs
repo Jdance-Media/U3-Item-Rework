@@ -1755,7 +1755,7 @@ namespace SDG.Unturned
 			}
 		}
 
-		[BurstCompile(CompileSynchronously = true)]
+		[BurstCompile(CompileSynchronously = true, FloatMode = FloatMode.Fast)]
 		private struct ChartColorJob : IJobParallelFor
 		{
 			[ReadOnly]
@@ -1874,7 +1874,7 @@ namespace SDG.Unturned
 
 		// Jdance 2026-12-12: Achieved a significant performance increase from batching raycasts
 		// that use worker threads alongside limiting engine calls.
-		[BurstCompile(CompileSynchronously = true)]
+		[BurstCompile(CompileSynchronously = true, FloatMode = FloatMode.Fast)]
 		private struct ChartRaycastCommandsJob : IJobParallelFor
 		{
 			public RaycastCommand template;

@@ -88,6 +88,15 @@ namespace SDG.Unturned
 			shouldWorkerThreadsContinue = 1;
 
 			resultItems = new ConcurrentQueue<ResultItem>();
+
+			if (clAssetReaderThreads.hasValue)
+			{
+				maxExtraReaders = UnityEngine.Mathf.Clamp(clAssetReaderThreads.value - 1, 0, 15);
+			}
+			else
+			{
+				maxExtraReaders = UnityEngine.Mathf.Clamp(System.Environment.ProcessorCount - 2, 0, 3);
+			}
 		}
 
 		public void Shutdown()
@@ -98,6 +107,12 @@ namespace SDG.Unturned
 		public void RequestSearch(string path, AssetOrigin origin)
 		{
 			++totalSearchLocationRequests;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			if (timingStartTimestamp == 0)
+			{
+				timingStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+			}
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
 			WorkerThreadState state = new WorkerThreadState()
 			{
@@ -105,10 +120,10 @@ namespace SDG.Unturned
 				rootPath = path,
 				searchPaths = new Queue<string>(),
 				readerWorkItems = new ConcurrentQueue<WorkerThreadState.ReaderWorkItem>(),
-				datParser = new DatParser(),
+				shouldParseMetadata = Assets.shouldParseMetadata,
 				origin = origin,
 			};
-			state.datParser.EnableMetadata = Assets.shouldParseMetadata;
+			states.Add(state);
 			ThreadPool.QueueUserWorkItem(SearcherThreadMain, state);
 			ThreadPool.QueueUserWorkItem(ReaderThreadMain, state);
 
@@ -124,6 +139,33 @@ namespace SDG.Unturned
 			return resultItems.TryDequeue(out result);
 		}
 
+		public void AddReaderForBusiestLocation()
+		{
+			if (extraReaderCount >= maxExtraReaders)
+			{
+				return;
+			}
+
+			WorkerThreadState busiest = null;
+			int busiestCount = 0;
+			foreach (WorkerThreadState state in states)
+			{
+				int count = state.readerWorkItems.Count;
+				if (count > busiestCount)
+				{
+					busiest = state;
+					busiestCount = count;
+				}
+			}
+
+			if (busiest != null && busiest.TryAddReader())
+			{
+				Interlocked.Increment(ref extraReaderCount);
+				++totalExtraReadersStarted;
+				ThreadPool.QueueUserWorkItem(ExtraReaderThreadMain, busiest);
+			}
+		}
+
 		public void Update()
 		{
 #if LOG_ASSETS_WORKER
@@ -134,6 +176,10 @@ namespace SDG.Unturned
 #endif // LOG_ASSETS_WORKER
 
 			isWorking = totalSearchLocationRequests > totalSearchLocationsFinishedReading || resultItems.Count > 0;
+			if (!isWorking)
+			{
+				states.Clear();
+			}
 		}
 
 		/// <summary>
@@ -162,6 +208,7 @@ namespace SDG.Unturned
 						{
 							filePath = mbConfigPath,
 							itemType = WorkerThreadState.ReaderWorkItem.EItemType.MasterBundle,
+							sequence = state.nextWorkSequence++,
 						});
 					}
 				}
@@ -190,13 +237,31 @@ namespace SDG.Unturned
 				// We don't sleep while we have work to do otherwise this thread becomes the bottleneck.
 			}
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			Interlocked.Exchange(ref timingSearchFinishedTimestamp, System.Diagnostics.Stopwatch.GetTimestamp());
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 			Interlocked.Exchange(ref state.isFinishedSearching, 1);
 			Interlocked.Increment(ref totalSearchLocationsFinishedSearching);
 		}
 
-		private async void ReaderThreadMain(object untypedState)
+		private void ReaderThreadMain(object untypedState)
 		{
-			WorkerThreadState state = (WorkerThreadState) untypedState;
+			ReadWorkItems((WorkerThreadState) untypedState, false);
+		}
+
+		private void ExtraReaderThreadMain(object untypedState)
+		{
+			ReadWorkItems((WorkerThreadState) untypedState, true);
+		}
+
+		private async void ReadWorkItems(WorkerThreadState state, bool isExtraReader)
+		{
+			DatParser datParser = new DatParser();
+			datParser.EnableMetadata = state.shouldParseMetadata;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			long timingTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
 			while (shouldWorkerThreadsContinue > 0)
 			{
@@ -209,9 +274,10 @@ namespace SDG.Unturned
 				{
 					if (workItem.itemType == WorkerThreadState.ReaderWorkItem.EItemType.MasterBundle)
 					{
+						MasterBundle masterBundle = null;
 						try
 						{
-							IDatDictionary configData = state.ReadFileWithoutHash(workItem.filePath);
+							IDatDictionary configData = state.ReadFileWithoutHash(workItem.filePath, datParser);
 							string dirPath = Path.GetDirectoryName(workItem.filePath);
 							MasterBundleConfig config = new MasterBundleConfig(dirPath, configData, state.origin);
 
@@ -228,43 +294,78 @@ namespace SDG.Unturned
 							}
 
 							Interlocked.Increment(ref totalMasterBundlesRead);
-							state.owner.resultItems.Enqueue(new MasterBundle
+							masterBundle = new MasterBundle
 							{
 								config = config,
 								assetBundleData = data,
 								hash = hash,
-							});
+							};
 						}
 						catch (System.Exception e)
 						{
 							state.AddException(e, $"Caught exception reading master bundle config at: \"{workItem.filePath}\"");
 						}
+
+						state.Complete(workItem.sequence, masterBundle);
 					}
 					else if (workItem.itemType == WorkerThreadState.ReaderWorkItem.EItemType.Asset)
 					{
+						AssetDefinition assetDefinition = null;
 						try
 						{
-							state.AddFoundAsset(workItem.filePath, true /* To-do: Why was this parameter Added? */);
+							assetDefinition = state.ReadFoundAsset(workItem.filePath, true /* To-do: Why was this parameter Added? */, datParser);
 						}
 						catch (System.Exception e)
 						{
 							state.AddException(e, $"Caught exception reading asset definition at: \"{workItem.filePath}\"");
 						}
+
+						state.Complete(workItem.sequence, assetDefinition);
 					}
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+					long timingWorkTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+					if (workItem.itemType == WorkerThreadState.ReaderWorkItem.EItemType.MasterBundle)
+					{
+						Interlocked.Add(ref timingMasterBundleReadTicks, timingWorkTimestamp - timingTimestamp);
+					}
+					else
+					{
+						Interlocked.Add(ref timingAssetReadTicks, timingWorkTimestamp - timingTimestamp);
+					}
+					timingTimestamp = timingWorkTimestamp;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 					continue;
 				}
 
-				if (finishedSearching)
+				if (finishedSearching || isExtraReader)
 				{
 					// No more files to load and searcher is finished, so we can stop.
 					break;
 				}
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				long timingIdleTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+				Interlocked.Add(ref timingReaderIdleTicks, timingIdleTimestamp - timingTimestamp);
+				timingTimestamp = timingIdleTimestamp;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
+
 				// We don't sleep while we have work to do otherwise this thread becomes the bottleneck.
 			}
 
-			Interlocked.Increment(ref totalSearchLocationsFinishedReading);
+			if (isExtraReader)
+			{
+				Interlocked.Decrement(ref extraReaderCount);
+			}
+
+			if (state.RemoveReader())
+			{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				Interlocked.Exchange(ref timingReadFinishedTimestamp, System.Diagnostics.Stopwatch.GetTimestamp());
+				Interlocked.Add(ref timingDeliveryOrderHash, state.deliveryOrderHash);
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
+				Interlocked.Increment(ref totalSearchLocationsFinishedReading);
+			}
 		}
 
 		private class WorkerThreadState
@@ -279,21 +380,29 @@ namespace SDG.Unturned
 
 				public string filePath;
 				public EItemType itemType;
+				public int sequence;
 			}
 
 			public AssetsWorker owner;
-			public DatParser datParser;
+			public bool shouldParseMetadata;
 			public string rootPath;
 			public Queue<string> searchPaths;
 			public ConcurrentQueue<ReaderWorkItem> readerWorkItems;
 			public int isFinishedSearching;
+			public int nextWorkSequence;
+			private int nextDeliverSequence;
+			private Dictionary<int, ResultItem> completedResults = new Dictionary<int, ResultItem>();
+			private int activeReaderCount = 1;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			public long deliveryOrderHash;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
 			/// <summary>
 			/// Warning: on worker thread this only acts as handle. Do not access.
 			/// </summary>
 			public AssetOrigin origin;
 
-			public IDatDictionary ReadFileWithoutHash(string path)
+			public IDatDictionary ReadFileWithoutHash(string path, DatParser datParser)
 			{
 				using (FileStream fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
 				using (StreamReader streamReader = new StreamReader(fileStream))
@@ -316,6 +425,7 @@ namespace SDG.Unturned
 						{
 							filePath = testPath,
 							itemType = ReaderWorkItem.EItemType.Asset,
+							sequence = nextWorkSequence++,
 						});
 						return;
 					}
@@ -336,6 +446,7 @@ namespace SDG.Unturned
 						{
 							filePath = testPath,
 							itemType = ReaderWorkItem.EItemType.Asset,
+							sequence = nextWorkSequence++,
 						});
 						return;
 					}
@@ -356,6 +467,7 @@ namespace SDG.Unturned
 						{
 							filePath = testPath,
 							itemType = ReaderWorkItem.EItemType.Asset,
+							sequence = nextWorkSequence++,
 						});
 						return;
 					}
@@ -375,6 +487,7 @@ namespace SDG.Unturned
 						{
 							filePath = filePath,
 							itemType = ReaderWorkItem.EItemType.Asset,
+							sequence = nextWorkSequence++,
 						});
 					}
 				}
@@ -385,7 +498,7 @@ namespace SDG.Unturned
 				}
 			}
 
-			public void AddFoundAsset(string filePath, bool checkForTranslations)
+			public AssetDefinition ReadFoundAsset(string filePath, bool checkForTranslations, DatParser datParser)
 			{
 				string dirPath = Path.GetDirectoryName(filePath);
 
@@ -410,20 +523,20 @@ namespace SDG.Unturned
 
 						if (File.Exists(languageFilePath))
 						{
-							translationData = ReadFileWithoutHash(languageFilePath);
+							translationData = ReadFileWithoutHash(languageFilePath, datParser);
 							if (!owner.languageIsEnglish && File.Exists(englishFilePath))
 							{
-								fallbackTranslationData = ReadFileWithoutHash(englishFilePath);
+								fallbackTranslationData = ReadFileWithoutHash(englishFilePath, datParser);
 							}
 						}
 						else if (File.Exists(englishFilePath))
 						{
-							translationData = ReadFileWithoutHash(englishFilePath);
+							translationData = ReadFileWithoutHash(englishFilePath, datParser);
 						}
 					}
 
 					Interlocked.Increment(ref owner.totalAssetDefinitionsRead);
-					owner.resultItems.Enqueue(new AssetDefinition()
+					return new AssetDefinition()
 					{
 						path = filePath,
 						assetData = rootData,
@@ -432,7 +545,56 @@ namespace SDG.Unturned
 						translationData = translationData,
 						fallbackTranslationData = fallbackTranslationData,
 						origin = origin,
-					});
+					};
+				}
+			}
+
+			public void Complete(int sequence, ResultItem result)
+			{
+				lock (completedResults)
+				{
+					completedResults[sequence] = result;
+					while (completedResults.TryGetValue(nextDeliverSequence, out ResultItem next))
+					{
+						completedResults.Remove(nextDeliverSequence);
+						++nextDeliverSequence;
+						if (next != null)
+						{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+							if (next is AssetDefinition deliveredAsset)
+							{
+								foreach (char character in deliveredAsset.path)
+								{
+									deliveryOrderHash = (deliveryOrderHash ^ character) * 1099511628211L;
+								}
+							}
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
+							owner.resultItems.Enqueue(next);
+						}
+					}
+				}
+			}
+
+			public bool TryAddReader()
+			{
+				lock (completedResults)
+				{
+					if (activeReaderCount < 1)
+					{
+						return false;
+					}
+
+					++activeReaderCount;
+					return true;
+				}
+			}
+
+			public bool RemoveReader()
+			{
+				lock (completedResults)
+				{
+					--activeReaderCount;
+					return activeReaderCount < 1;
 				}
 			}
 
@@ -456,6 +618,20 @@ namespace SDG.Unturned
 		internal int totalSearchLocationRequests;
 		internal int totalSearchLocationsFinishedSearching;
 		internal int totalSearchLocationsFinishedReading;
+		internal int totalExtraReadersStarted;
+		internal int maxExtraReaders;
+		private int extraReaderCount;
+		private List<WorkerThreadState> states = new List<WorkerThreadState>();
+		private static CommandLineInt clAssetReaderThreads = new CommandLineInt("-AssetReaderThreads");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		internal long timingStartTimestamp;
+		internal long timingSearchFinishedTimestamp;
+		internal long timingReadFinishedTimestamp;
+		internal long timingAssetReadTicks;
+		internal long timingMasterBundleReadTicks;
+		internal long timingReaderIdleTicks;
+		internal long timingDeliveryOrderHash;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 		private bool isWorking;
 
 		private string language;

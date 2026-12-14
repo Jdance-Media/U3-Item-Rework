@@ -2122,8 +2122,25 @@ namespace SDG.Unturned
 
 			int gcFrameCount = 0;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			long[] timingTicks = new long[4];
+			int timingBucket;
+			long timingTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
+
+			System.Diagnostics.Stopwatch readerRequestWatch = System.Diagnostics.Stopwatch.StartNew();
+
 			while (worker.IsWorking || pendingMasterBundles.Count > 0 || pendingAssetsToLoad.Count > 0)
 			{
+				if (readerRequestWatch.ElapsedMilliseconds > 250)
+				{
+					worker.AddReaderForBusiestLocation();
+					readerRequestWatch.Restart();
+				}
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				timingBucket = 1;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 				AssetsWorker.ResultItem nextItem;
 				if (worker.TryDequeueResult(out nextItem))
 				{
@@ -2157,6 +2174,9 @@ namespace SDG.Unturned
 
 				if (pendingMasterBundles.Count > 0)
 				{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+					timingBucket = 2;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 					MasterBundleConfig config = FindAndRemoveLoadedPendingMasterBundle();
 					if (config != null)
 					{
@@ -2206,6 +2226,9 @@ namespace SDG.Unturned
 				{
 					if (coreMasterBundle == null)
 					{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+						timingBucket = 2;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 						// Do nothing until core master bundle is loaded.
 						// Kind of a hack, but lots of stuff depends on it.
 					}
@@ -2216,6 +2239,9 @@ namespace SDG.Unturned
 						{
 							//UnturnedLog.info("Main thread received asset: " + asset.path);
 							TryLoadFile(asset);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+							timingBucket = 0;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 						}
 					}
 				}
@@ -2224,6 +2250,11 @@ namespace SDG.Unturned
 				// - If those assets loaded quickly an unnecessary amount of time would be wasted on highish FPS loading screen.
 				// - If those assets loaded slowly the game was very unresponsive and Windows might show the unresponsive program popup.
 				// Instead we now target 20 frames per second.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				long timingWorkTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+				timingTicks[timingBucket] += timingWorkTimestamp - timingTimestamp;
+				timingTimestamp = timingWorkTimestamp;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 				double timeSinceLastFrame = Time.realtimeSinceStartupAsDouble - previousFrameTime;
 				if (timeSinceLastFrame > 0.05)
 				{
@@ -2235,8 +2266,25 @@ namespace SDG.Unturned
 					}
 					yield return null;
 					previousFrameTime = Time.realtimeSinceStartupAsDouble;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+					long timingFrameTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+					timingTicks[3] += timingFrameTimestamp - timingTimestamp;
+					timingTimestamp = timingFrameTimestamp;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 				}
 			}
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			double timingSecondsPerTick = 1.0 / System.Diagnostics.Stopwatch.Frequency;
+			UnturnedLog.info($"Asset loading main thread: loading assets {timingTicks[0] * timingSecondsPerTick:F1}s, waiting for file reads {timingTicks[1] * timingSecondsPerTick:F1}s, master bundles {timingTicks[2] * timingSecondsPerTick:F1}s, frames {timingTicks[3] * timingSecondsPerTick:F1}s");
+			UnturnedLog.info($"Asset loading worker: searching finished after {(worker.timingSearchFinishedTimestamp - worker.timingStartTimestamp) * timingSecondsPerTick:F1}s, reading finished after {(worker.timingReadFinishedTimestamp - worker.timingStartTimestamp) * timingSecondsPerTick:F1}s, found {worker.totalAssetDefinitionsFound} asset definitions and {worker.totalMasterBundlesFound} master bundles in {worker.totalSearchLocationRequests} locations, {worker.totalExtraReadersStarted} extra readers started of {worker.maxExtraReaders} allowed, delivery order {worker.timingDeliveryOrderHash:X16}");
+			UnturnedLog.info($"Asset loading reader threads: reading assets {worker.timingAssetReadTicks * timingSecondsPerTick:F1}s, reading master bundles {worker.timingMasterBundleReadTicks * timingSecondsPerTick:F1}s, waiting for the searcher {worker.timingReaderIdleTicks * timingSecondsPerTick:F1}s");
+			worker.timingStartTimestamp = 0;
+			worker.timingAssetReadTicks = 0;
+			worker.timingMasterBundleReadTicks = 0;
+			worker.timingReaderIdleTicks = 0;
+			worker.timingDeliveryOrderHash = 0;
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 		}
 
 		internal static void SyncAssetDefinitionLoadingProgress()
