@@ -196,18 +196,20 @@ namespace SDG.Unturned
 				GameObject gameObject = meshRenderer.gameObject;
 
 				StaticBatchingInitialState initialState = new StaticBatchingInitialState();
-				initialState.parent = transform.parent;
 				initialState.wasEnabled = meshRenderer.enabled;
 				initialState.wasActive = gameObject.activeSelf;
 
+				meshRenderer.enabled = true;
+				if (!initialState.wasActive) // There was a relatively minor (~100ms total) benefit to doing these checks.
+					gameObject.SetActive(true);
+				if (!gameObject.activeInHierarchy)
+				{
+					initialState.parent = transform.parent;
+					transform.parent = null;
+				}
+
 				gameObjects[index] = gameObject;
 				initialStates[index] = initialState;
-
-				meshRenderer.enabled = true;
-				if (initialState.parent != null) // There was a relatively minor (~100ms total) benefit to doing these checks.
-					transform.parent = null;
-				if (!initialState.wasActive) // See above.
-					gameObject.SetActive(true);
 
 				gameObject.GetComponentsInChildren(/*includeInactive*/ true, tempAudioSources);
 				foreach (AudioSource audioSource in tempAudioSources)

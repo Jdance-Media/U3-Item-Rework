@@ -23,7 +23,7 @@ namespace SDG.Unturned
 		{
 			// Nelson 2024-04-25: Duplicating code from StructureDrop.FindByRootFast here because plugins are still
 			// forced to use this slow method for the meantime. (public issue #4435) 
-			return transform?.GetComponent<StructureRefComponent>()?.tempNotSureIfStructureShouldBeAComponentYet;
+			return StructureDrop.FindByRootFast(transform);
 
 			/*
 			foreach (StructureDrop structure in _drops)

@@ -300,7 +300,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void poseMannequin(Transform transform, byte poseComp)
 		{
-			InteractableMannequin mannequin = transform.GetComponent<InteractableMannequin>();
+			InteractableMannequin mannequin = FindInteractableByRootTransform<InteractableMannequin>(transform);
 			if (mannequin != null)
 			{
 				mannequin.ClientSetPose(poseComp);
@@ -348,7 +348,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void updateMannequin(Transform transform, EMannequinUpdateMode updateMode)
 		{
-			InteractableMannequin mannequin = transform.GetComponent<InteractableMannequin>();
+			InteractableMannequin mannequin = FindInteractableByRootTransform<InteractableMannequin>(transform);
 			if (mannequin != null)
 			{
 				mannequin.ClientRequestUpdate(updateMode);
@@ -364,7 +364,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void rotDisplay(Transform transform, byte rotComp)
 		{
-			InteractableStorage storage = transform.GetComponent<InteractableStorage>();
+			InteractableStorage storage = FindInteractableByRootTransform<InteractableStorage>(transform);
 			if (storage != null)
 			{
 				storage.ClientSetDisplayRotation(rotComp);
@@ -413,7 +413,7 @@ namespace SDG.Unturned
 		[System.Obsolete("Moved into InteractableTank.ServerSetAmount")]
 		public static void updateTank(Transform transform, ushort amount)
 		{
-			InteractableTank tank = transform.GetComponent<InteractableTank>();
+			InteractableTank tank = FindInteractableByRootTransform<InteractableTank>(transform);
 			if (tank != null)
 			{
 				tank.ServerSetAmount(amount);
@@ -423,7 +423,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void updateSign(Transform transform, string newText)
 		{
-			InteractableSign sign = transform.GetComponent<InteractableSign>();
+			InteractableSign sign = FindInteractableByRootTransform<InteractableSign>(transform);
 			if (sign != null)
 			{
 				sign.ClientSetText(newText);
@@ -481,7 +481,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void updateStereoTrack(Transform transform, System.Guid newTrack)
 		{
-			InteractableStereo stereo = transform.GetComponent<InteractableStereo>();
+			InteractableStereo stereo = FindInteractableByRootTransform<InteractableStereo>(transform);
 			if (stereo != null)
 			{
 				stereo.ClientSetTrack(newTrack);
@@ -528,7 +528,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void updateStereoVolume(Transform transform, byte newVolume)
 		{
-			InteractableStereo stereo = transform.GetComponent<InteractableStereo>();
+			InteractableStereo stereo = FindInteractableByRootTransform<InteractableStereo>(transform);
 			if (stereo != null)
 			{
 				stereo.ClientSetVolume(newVolume);
@@ -550,7 +550,7 @@ namespace SDG.Unturned
 		[System.Obsolete("Marked for removal.")]
 		public static void transferLibrary(Transform transform, byte transaction, uint delta)
 		{
-			InteractableLibrary library = transform.GetComponent<InteractableLibrary>();
+			InteractableLibrary library = FindInteractableByRootTransform<InteractableLibrary>(transform);
 			if (library != null)
 			{
 				library.ClientTransfer(transaction, delta);
@@ -572,7 +572,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void toggleSafezone(Transform transform)
 		{
-			InteractableSafezone safezone = transform.GetComponent<InteractableSafezone>();
+			InteractableSafezone safezone = FindInteractableByRootTransform<InteractableSafezone>(transform);
 			if (safezone != null)
 			{
 				safezone.ClientToggle();
@@ -618,7 +618,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void toggleOxygenator(Transform transform)
 		{
-			InteractableOxygenator oxygenator = transform.GetComponent<InteractableOxygenator>();
+			InteractableOxygenator oxygenator = FindInteractableByRootTransform<InteractableOxygenator>(transform);
 			if (oxygenator != null)
 			{
 				oxygenator.ClientToggle();
@@ -664,7 +664,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void toggleSpot(Transform transform)
 		{
-			InteractableSpot spot = transform.GetComponent<InteractableSpot>();
+			InteractableSpot spot = FindInteractableByRootTransform<InteractableSpot>(transform);
 			if (spot != null)
 			{
 				spot.ClientToggle();
@@ -709,7 +709,7 @@ namespace SDG.Unturned
 
 		public static void sendFuel(Transform transform, ushort fuel)
 		{
-			InteractableGenerator generator = transform.GetComponent<InteractableGenerator>();
+			InteractableGenerator generator = FindInteractableByRootTransform<InteractableGenerator>(transform);
 			if (generator != null)
 			{
 				byte x;
@@ -732,7 +732,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void toggleGenerator(Transform transform)
 		{
-			InteractableGenerator generator = transform.GetComponent<InteractableGenerator>();
+			InteractableGenerator generator = FindInteractableByRootTransform<InteractableGenerator>(transform);
 			if (generator != null)
 			{
 				generator.ClientToggle();
@@ -778,7 +778,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void toggleFire(Transform transform)
 		{
-			InteractableFire fire = transform.GetComponent<InteractableFire>();
+			InteractableFire fire = FindInteractableByRootTransform<InteractableFire>(transform);
 			if (fire != null)
 			{
 				fire.ClientToggle();
@@ -824,7 +824,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void toggleOven(Transform transform)
 		{
-			InteractableOven oven = transform.GetComponent<InteractableOven>();
+			InteractableOven oven = FindInteractableByRootTransform<InteractableOven>(transform);
 			if (oven != null)
 			{
 				oven.ClientToggle();
@@ -870,7 +870,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void farm(Transform transform)
 		{
-			InteractableFarm harvestable = transform.GetComponent<InteractableFarm>();
+			InteractableFarm harvestable = FindInteractableByRootTransform<InteractableFarm>(transform);
 			if (harvestable != null)
 			{
 				harvestable.ClientHarvest();
@@ -892,7 +892,7 @@ namespace SDG.Unturned
 
 		public static void updateFarm(Transform transform, uint planted, bool shouldSend)
 		{
-			InteractableFarm harvestable = transform.GetComponent<InteractableFarm>();
+			InteractableFarm harvestable = FindInteractableByRootTransform<InteractableFarm>(transform);
 			if (harvestable != null)
 			{
 				byte x;
@@ -922,7 +922,7 @@ namespace SDG.Unturned
 
 		public static void sendOil(Transform transform, ushort fuel)
 		{
-			InteractableOil oil = transform.GetComponent<InteractableOil>();
+			InteractableOil oil = FindInteractableByRootTransform<InteractableOil>(transform);
 			if (oil != null)
 			{
 				byte x;
@@ -944,7 +944,7 @@ namespace SDG.Unturned
 
 		public static void updateRainBarrel(Transform transform, bool isFull, bool shouldSend)
 		{
-			InteractableRainBarrel rainBarrel = transform.GetComponent<InteractableRainBarrel>();
+			InteractableRainBarrel rainBarrel = FindInteractableByRootTransform<InteractableRainBarrel>(transform);
 			if (rainBarrel != null)
 			{
 				byte x;
@@ -973,7 +973,7 @@ namespace SDG.Unturned
 
 		public static void SendStorageDisplay(Transform transform, Item item, SkinAsset skin, MythicAsset mythic, string tags, string dynamicProps)
 		{
-			InteractableStorage storage = transform.GetComponent<InteractableStorage>();
+			InteractableStorage storage = FindInteractableByRootTransform<InteractableStorage>(transform);
 			if (storage != null)
 			{
 				byte x;
@@ -1014,7 +1014,7 @@ namespace SDG.Unturned
 		[System.Obsolete("Marked for removal.")]
 		public static void storeStorage(Transform transform, bool quickGrab)
 		{
-			InteractableStorage storage = transform.GetComponent<InteractableStorage>();
+			InteractableStorage storage = FindInteractableByRootTransform<InteractableStorage>(transform);
 			if (storage != null)
 			{
 				storage.ClientInteract(quickGrab);
@@ -1030,7 +1030,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void toggleDoor(Transform transform)
 		{
-			InteractableDoor door = transform.GetComponent<InteractableDoor>();
+			InteractableDoor door = FindInteractableByRootTransform<InteractableDoor>(transform);
 			if (door != null)
 			{
 				door.ClientToggle();
@@ -1182,7 +1182,7 @@ namespace SDG.Unturned
 		[System.Obsolete]
 		public static void claimBed(Transform transform)
 		{
-			InteractableBed bed = transform.GetComponent<InteractableBed>();
+			InteractableBed bed = FindInteractableByRootTransform<InteractableBed>(transform);
 			if (bed != null)
 			{
 				bed.ClientClaim();
@@ -1253,7 +1253,7 @@ namespace SDG.Unturned
 
 		public static void sendShootSentry(Transform transform)
 		{
-			InteractableSentry sentry = transform.GetComponent<InteractableSentry>();
+			InteractableSentry sentry = FindInteractableByRootTransform<InteractableSentry>(transform);
 			if (sentry != null)
 			{
 				byte x;
@@ -1275,7 +1275,7 @@ namespace SDG.Unturned
 
 		public static void sendAlertSentry(Transform transform, float yaw, float pitch)
 		{
-			InteractableSentry sentry = transform.GetComponent<InteractableSentry>();
+			InteractableSentry sentry = FindInteractableByRootTransform<InteractableSentry>(transform);
 			if (sentry != null)
 			{
 				byte x;
@@ -2496,18 +2496,12 @@ namespace SDG.Unturned
 
 		public static BarricadeDrop FindBarricadeByRootTransform(Transform transform)
 		{
-			byte x;
-			byte y;
-			ushort plant;
-			BarricadeRegion region;
-			if (tryGetRegion(transform, out x, out y, out plant, out region))
-			{
-				return region.FindBarricadeByRootTransform(transform);
-			}
-			else
-			{
-				return null;
-			}
+			return BarricadeDrop.FindByRootFast(transform);
+		}
+
+		public static T FindInteractableByRootTransform<T>(Transform transform) where T : Interactable
+		{
+			return BarricadeDrop.FindByRootFast(transform)?.interactable as T;
 		}
 
 		[System.Obsolete("Please use FindBarricadeByRootTransform instead")]
@@ -2849,6 +2843,219 @@ namespace SDG.Unturned
 			regionsPendingDestroy = new List<BarricadeRegion>();
 		}
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		private static void BenchmarkDropLookups()
+		{
+			if (regions == null)
+			{
+				return;
+			}
+
+			BarricadeDrop drop = null;
+			foreach (BarricadeRegion region in regions)
+			{
+				if (region != null && region.drops.Count > 0)
+				{
+					drop = region.drops[0];
+					break;
+				}
+			}
+
+			if (drop == null || drop.model == null)
+			{
+				UnturnedLog.info("Barricade lookup benchmark: no barricade on the ground to test with. Place one and press Left Ctrl + F10.");
+				return;
+			}
+
+			const int ITERATIONS = 200000;
+			Transform rootTransform = drop.model;
+			Transform otherTransform = manager.transform;
+			int componentMatches = 0;
+			int componentMaybeNullMatches = 0;
+			int managerMatches = 0;
+			int registryMatches = 0;
+			int componentMisses = 0;
+			int registryMisses = 0;
+
+			for (int iteration = 0; iteration < 1000; ++iteration)
+			{
+				BarricadeDrop.FindByRootFast(rootTransform);
+				BarricadeDrop.FindByTransformFastMaybeNull(rootTransform);
+				BarricadeDrop.FindByTransformFastMaybeNull(otherTransform);
+				FindBarricadeByRootTransform(rootTransform);
+				NetIdRegistry.Get<BarricadeDrop>(NetIdRegistry.GetTransformNetId(rootTransform) - 1);
+				NetIdRegistry.GetTransformNetId(otherTransform.root);
+			}
+
+			System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
+
+			int oldComponentMatches = 0;
+			watch.Restart();
+			for (int iteration = 0; iteration < ITERATIONS; ++iteration)
+			{
+				if (rootTransform.GetComponent<BarricadeRefComponent>().tempNotSureIfBarricadeShouldBeAComponentYet == drop)
+				{
+					++oldComponentMatches;
+				}
+			}
+			double oldComponentNanoseconds = watch.Elapsed.TotalMilliseconds * 1000000.0 / ITERATIONS;
+
+			int oldComponentMisses = 0;
+			watch.Restart();
+			for (int iteration = 0; iteration < ITERATIONS; ++iteration)
+			{
+				if (otherTransform.root.GetComponent<BarricadeRefComponent>()?.tempNotSureIfBarricadeShouldBeAComponentYet == null)
+				{
+					++oldComponentMisses;
+				}
+			}
+			double oldComponentMissNanoseconds = watch.Elapsed.TotalMilliseconds * 1000000.0 / ITERATIONS;
+
+			watch.Restart();
+			for (int iteration = 0; iteration < ITERATIONS; ++iteration)
+			{
+				if (BarricadeDrop.FindByRootFast(rootTransform) == drop)
+				{
+					++componentMatches;
+				}
+			}
+			double componentNanoseconds = watch.Elapsed.TotalMilliseconds * 1000000.0 / ITERATIONS;
+
+			watch.Restart();
+			for (int iteration = 0; iteration < ITERATIONS; ++iteration)
+			{
+				if (BarricadeDrop.FindByTransformFastMaybeNull(rootTransform) == drop)
+				{
+					++componentMaybeNullMatches;
+				}
+			}
+			double componentMaybeNullNanoseconds = watch.Elapsed.TotalMilliseconds * 1000000.0 / ITERATIONS;
+
+			watch.Restart();
+			for (int iteration = 0; iteration < ITERATIONS; ++iteration)
+			{
+				if (FindBarricadeByRootTransform(rootTransform) == drop)
+				{
+					++managerMatches;
+				}
+			}
+			double managerNanoseconds = watch.Elapsed.TotalMilliseconds * 1000000.0 / ITERATIONS;
+
+			watch.Restart();
+			for (int iteration = 0; iteration < ITERATIONS; ++iteration)
+			{
+				NetId netId = NetIdRegistry.GetTransformNetId(rootTransform);
+				BarricadeDrop result = netId.IsNull() ? null : NetIdRegistry.Get<BarricadeDrop>(netId - 1);
+				if (result == drop)
+				{
+					++registryMatches;
+				}
+			}
+			double registryNanoseconds = watch.Elapsed.TotalMilliseconds * 1000000.0 / ITERATIONS;
+
+			int collectionsBeforeComponentMiss = System.GC.CollectionCount(0);
+			watch.Restart();
+			for (int iteration = 0; iteration < ITERATIONS; ++iteration)
+			{
+				if (BarricadeDrop.FindByTransformFastMaybeNull(otherTransform) == null)
+				{
+					++componentMisses;
+				}
+			}
+			double componentMissNanoseconds = watch.Elapsed.TotalMilliseconds * 1000000.0 / ITERATIONS;
+
+			int collectionsBeforeRegistryMiss = System.GC.CollectionCount(0);
+			watch.Restart();
+			for (int iteration = 0; iteration < ITERATIONS; ++iteration)
+			{
+				NetId netId = NetIdRegistry.GetTransformNetId(otherTransform.root);
+				BarricadeDrop result = netId.IsNull() ? null : NetIdRegistry.Get<BarricadeDrop>(netId - 1);
+				if (result == null)
+				{
+					++registryMisses;
+				}
+			}
+			double registryMissNanoseconds = watch.Elapsed.TotalMilliseconds * 1000000.0 / ITERATIONS;
+
+			int collectionsAfterRegistryMiss = System.GC.CollectionCount(0);
+
+			UnturnedLog.info($"Barricade lookup benchmark, {ITERATIONS} lookups each, nanoseconds per lookup on a barricade: GetComponent {oldComponentNanoseconds:F1}, FindByRootFast {componentNanoseconds:F1}, FindByTransformFastMaybeNull {componentMaybeNullNanoseconds:F1}, FindBarricadeByRootTransform {managerNanoseconds:F1}, NetIdRegistry {registryNanoseconds:F1}");
+			UnturnedLog.info($"Barricade lookup benchmark, on a transform that is not a barricade: GetComponent {oldComponentMissNanoseconds:F1}, FindByTransformFastMaybeNull {componentMissNanoseconds:F1} with {collectionsBeforeRegistryMiss - collectionsBeforeComponentMiss} garbage collections, NetIdRegistry {registryMissNanoseconds:F1} with {collectionsAfterRegistryMiss - collectionsBeforeRegistryMiss} garbage collections");
+			UnturnedLog.info($"Barricade lookup benchmark, correct results: GetComponent {oldComponentMatches} and {oldComponentMisses}, FindByRootFast {componentMatches}, FindByTransformFastMaybeNull {componentMaybeNullMatches}, FindBarricadeByRootTransform {managerMatches}, NetIdRegistry {registryMatches}, misses {componentMisses} and {registryMisses}, each of {ITERATIONS}");
+
+			int groundCount = 0;
+			int plantedCount = 0;
+			int structureCount = 0;
+			int mismatchCount = 0;
+			int interactableMismatchCount = 0;
+			int multipleInteractableCount = 0;
+			List<Interactable> checkedInteractables = new List<Interactable>();
+			foreach (BarricadeRegion checkedRegion in regions)
+			{
+				foreach (BarricadeDrop checkedDrop in checkedRegion.drops)
+				{
+					++groundCount;
+					checkedInteractables.Clear();
+					checkedDrop.model.GetComponents(checkedInteractables);
+					if (checkedInteractables.Count > 1)
+					{
+						++multipleInteractableCount;
+					}
+					if (checkedInteractables.Count > 0 && checkedInteractables[0] != FindInteractableByRootTransform<Interactable>(checkedDrop.model))
+					{
+						++interactableMismatchCount;
+					}
+					if (BarricadeDrop.FindByRootFast(checkedDrop.model) != checkedDrop || checkedDrop.model.GetComponent<BarricadeRefComponent>()?.tempNotSureIfBarricadeShouldBeAComponentYet != checkedDrop)
+					{
+						++mismatchCount;
+					}
+				}
+			}
+
+			if (vehicleRegions != null)
+			{
+				foreach (VehicleBarricadeRegion checkedRegion in vehicleRegions)
+				{
+					foreach (BarricadeDrop checkedDrop in checkedRegion.drops)
+					{
+						++plantedCount;
+						checkedInteractables.Clear();
+						checkedDrop.model.GetComponents(checkedInteractables);
+						if (checkedInteractables.Count > 1)
+						{
+							++multipleInteractableCount;
+						}
+						if (checkedInteractables.Count > 0 && checkedInteractables[0] != FindInteractableByRootTransform<Interactable>(checkedDrop.model))
+						{
+							++interactableMismatchCount;
+						}
+						if (BarricadeDrop.FindByRootFast(checkedDrop.model) != checkedDrop || checkedDrop.model.GetComponent<BarricadeRefComponent>()?.tempNotSureIfBarricadeShouldBeAComponentYet != checkedDrop)
+						{
+							++mismatchCount;
+						}
+					}
+				}
+			}
+
+			if (StructureManager.regions != null)
+			{
+				foreach (StructureRegion checkedRegion in StructureManager.regions)
+				{
+					foreach (StructureDrop checkedDrop in checkedRegion.drops)
+					{
+						++structureCount;
+						if (StructureDrop.FindByRootFast(checkedDrop.model) != checkedDrop || checkedDrop.model.GetComponent<StructureRefComponent>()?.tempNotSureIfStructureShouldBeAComponentYet != checkedDrop)
+						{
+							++mismatchCount;
+						}
+					}
+				}
+			}
+
+			UnturnedLog.info($"Barricade lookup benchmark, registry against component for everything placed: {groundCount} ground barricades, {plantedCount} planted barricades, {structureCount} structures, {mismatchCount} mismatches, {interactableMismatchCount} interactable mismatches, {multipleInteractableCount} barricades with more than one interactable");
+		}
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
+
 		private void onLevelLoaded(int level)
 		{
 			if (level > Level.BUILD_INDEX_SETUP)
@@ -2869,6 +3076,12 @@ namespace SDG.Unturned
 				if (Provider.isServer)
 				{
 					load();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+					if (!Dedicator.IsDedicatedServer)
+					{
+						BenchmarkDropLookups();
+					}
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 				}
 			}
 		}
@@ -3577,6 +3790,13 @@ namespace SDG.Unturned
 		{
 			if (!Provider.isConnected)
 				return;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			if (Provider.isServer && !Dedicator.IsDedicatedServer && InputEx.GetKey(KeyCode.LeftControl) && InputEx.GetKeyDown(KeyCode.F10))
+			{
+				BenchmarkDropLookups();
+			}
+#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
 			PlaceableInstantiationManager.ProcessPendingInstantiations();
 

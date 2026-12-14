@@ -42,7 +42,7 @@ namespace SDG.Unturned
 		{
 			// Nelson 2024-04-25: Duplicating code from FindBarricadeByRootFast here because plugins are still
 			// forced to use this slow method for the meantime. (public issue #4435) 
-			return transform?.GetComponent<BarricadeRefComponent>()?.tempNotSureIfBarricadeShouldBeAComponentYet;
+			return BarricadeDrop.FindByRootFast(transform);
 
 			/*
 			foreach (BarricadeDrop barricade in _drops)
@@ -64,7 +64,7 @@ namespace SDG.Unturned
 		/// </summary>
 		internal BarricadeDrop FindBarricadeByRootFast(Transform rootTransform)
 		{
-			return rootTransform.GetComponent<BarricadeRefComponent>().tempNotSureIfBarricadeShouldBeAComponentYet;
+			return BarricadeDrop.FindByRootFast(rootTransform);
 		}
 
 		[System.Obsolete("Dead code, please contact if you need this and we will make a plan")]

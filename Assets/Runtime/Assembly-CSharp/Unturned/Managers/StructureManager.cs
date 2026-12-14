@@ -337,17 +337,7 @@ namespace SDG.Unturned
 
 		public static StructureDrop FindStructureByRootTransform(Transform transform)
 		{
-			byte x;
-			byte y;
-			StructureRegion region;
-			if (tryGetRegion(transform, out x, out y, out region))
-			{
-				return region.FindStructureByRootTransform(transform);
-			}
-			else
-			{
-				return null;
-			}
+			return StructureDrop.FindByRootFast(transform);
 		}
 
 		[System.Obsolete("Please use FindStructureByRootTransform instead")]

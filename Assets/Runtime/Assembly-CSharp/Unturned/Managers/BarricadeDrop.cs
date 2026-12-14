@@ -542,7 +542,19 @@ namespace SDG.Unturned
 		/// </summary>
 		internal static BarricadeDrop FindByRootFast(Transform rootTransform)
 		{
-			return rootTransform.GetComponent<BarricadeRefComponent>().tempNotSureIfBarricadeShouldBeAComponentYet;
+			NetId netId = NetIdRegistry.GetTransformNetId(rootTransform);
+			if (netId.IsNull())
+			{
+				return null;
+			}
+
+			BarricadeDrop drop = NetIdRegistry.Get<BarricadeDrop>(netId - 1);
+			if (drop != null && drop._model == rootTransform)
+			{
+				return drop;
+			}
+
+			return null;
 		}
 
 		/// <summary>
@@ -551,7 +563,7 @@ namespace SDG.Unturned
 		/// </summary>
 		internal static BarricadeDrop FindByTransformFastMaybeNull(Transform transform)
 		{
-			return transform?.root.GetComponent<BarricadeRefComponent>()?.tempNotSureIfBarricadeShouldBeAComponentYet;
+			return FindByRootFast(transform?.root);
 		}
 
 #if UNITY_EDITOR

@@ -462,7 +462,19 @@ namespace SDG.Unturned
 		{
 			// Nelson 2024-04-25: If changing this please also update StructureRegion.FindStructureByRootTransform. I'm
 			// changing them to use the internal component for the meantime. (public issue #4435)
-			return rootTransform.GetComponent<StructureRefComponent>().tempNotSureIfStructureShouldBeAComponentYet;
+			NetId netId = NetIdRegistry.GetTransformNetId(rootTransform);
+			if (netId.IsNull())
+			{
+				return null;
+			}
+
+			StructureDrop drop = NetIdRegistry.Get<StructureDrop>(netId - 1);
+			if (drop != null && drop._model == rootTransform)
+			{
+				return drop;
+			}
+
+			return null;
 		}
 
 		/// <summary>
@@ -471,7 +483,7 @@ namespace SDG.Unturned
 		/// </summary>
 		internal static StructureDrop FindByTransformFastMaybeNull(Transform transform)
 		{
-			return transform?.root.GetComponent<StructureRefComponent>()?.tempNotSureIfStructureShouldBeAComponentYet;
+			return FindByRootFast(transform?.root);
 		}
 
 		internal StructureDrop(Transform newModel, ItemStructureAsset newAsset)

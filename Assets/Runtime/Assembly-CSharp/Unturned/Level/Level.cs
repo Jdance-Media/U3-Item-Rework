@@ -2167,7 +2167,7 @@ namespace SDG.Unturned
 			NativeArray<RaycastHit> extraHits = new NativeArray<RaycastHit>(maxSamples, Allocator.Persistent);
 			NativeArray<RaycastCommand> recastCommands = new NativeArray<RaycastCommand>(maxSamples, Allocator.Persistent);
 			NativeArray<RaycastHit> recastHits = new NativeArray<RaycastHit>(maxSamples, Allocator.Persistent);
-			NativeArray<int> noPixels = new NativeArray<int>(1, Allocator.Persistent);
+			NativeArray<int> noPixels = new NativeArray<int>(1, Allocator.TempJob);
 			NativeArray<int> edgePixels = new NativeArray<int>(maxFirstSamples, Allocator.Persistent);
 			int[] recastIndices = new int[maxSamples];
 			ChartSurface[] surfaces = new ChartSurface[maxSamples];
@@ -2175,14 +2175,14 @@ namespace SDG.Unturned
 			NativeArray<Color32> currentColors = new NativeArray<Color32>(maxFirstSamples, Allocator.Persistent);
 			NativeArray<Color32> nextColors = new NativeArray<Color32>(maxFirstSamples, Allocator.Persistent);
 			NativeArray<Color32> texturePixels = texture.GetPixelData<Color32>(0);
-			NativeArray<int> edgeCounts = new NativeArray<int>(1, Allocator.Persistent);
+			NativeArray<int> edgeCounts = new NativeArray<int>(1, Allocator.TempJob);
 			QueryParameters query = new QueryParameters(RayMasks.CHART);
 
 			NativeArray<ChartSurface> nativeSurfaces = new NativeArray<ChartSurface>(maxSamples, Allocator.Persistent);
-			NativeArray<ChartWaterVolume> nativeWaterVolumes = new NativeArray<ChartWaterVolume>(Mathf.Max(waterVolumeCount, 1), Allocator.Persistent);
+			NativeArray<ChartWaterVolume> nativeWaterVolumes = new NativeArray<ChartWaterVolume>(Mathf.Max(waterVolumeCount, 1), Allocator.TempJob);
 			NativeArray<ChartWaterVolume>.Copy(waterVolumes, nativeWaterVolumes, waterVolumeCount);
-			NativeArray<Color32> nativeHeightColors = new NativeArray<Color32>(heightColors, Allocator.Persistent);
-			NativeArray<Color32> nativeLayerColors = new NativeArray<Color32>(layerColors, Allocator.Persistent);
+			NativeArray<Color32> nativeHeightColors = new NativeArray<Color32>(heightColors, Allocator.TempJob);
+			NativeArray<Color32> nativeLayerColors = new NativeArray<Color32>(layerColors, Allocator.TempJob);
 			NativeArray<Color32> nativeColors = new NativeArray<Color32>(maxSamples, Allocator.Persistent);
 			NativeArray<bool> needsMainThread = new NativeArray<bool>(maxSamples, Allocator.Persistent);
 
