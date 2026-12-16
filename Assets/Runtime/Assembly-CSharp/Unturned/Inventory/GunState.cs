@@ -13,8 +13,18 @@ using UnityEngine.UIElements;
 
 namespace SDG.Unturned
 {
-	public sealed class GunState : IItemState
+	public sealed class GunState : IItemState, IItemStateAppearance
 	{
+		public long GetAppearanceKey()
+		{
+			long key = sightRef.GUID.GetHashCode();
+			key = (key * 1000003) ^ tacticalRef.GUID.GetHashCode();
+			key = (key * 1000003) ^ gripRef.GUID.GetHashCode();
+			key = (key * 1000003) ^ barrelRef.GUID.GetHashCode();
+			key = (key * 1000003) ^ magazineRef.GUID.GetHashCode();
+			return key;
+		}
+
 		private AssetReference<ItemSightAsset> _sightRef;
 		public AssetReference<ItemSightAsset> sightRef { get => _sightRef; set => _sightRef = value; }
 

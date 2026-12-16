@@ -20,4 +20,9 @@ namespace SDG.Unturned
 		byte[] ToLegacyState();
 		bool FromLegacyState(byte[] state);
 	}
+
+	public interface IItemStateAppearance
+	{
+		long GetAppearanceKey();
+	}
 }

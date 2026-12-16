@@ -222,25 +222,12 @@ namespace SDG.Unturned
 
 		public static void bakeRoads()
 		{
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
-
 			for (int index = 0; index < roads.Count; index++)
 			{
 				roads[index].updatePoints();
 			}
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			double pointsSeconds = stopwatch.Elapsed.TotalSeconds;
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
-
 			buildMeshes();
-
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			double totalSeconds = stopwatch.Elapsed.TotalSeconds;
-			UnturnedLog.info($"Road bake took {totalSeconds:F2}s for {roads.Count} roads (points {pointsSeconds:F2}s, meshes {totalSeconds - pointsSeconds:F2}s)");
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 		}
 
 		public static void load()

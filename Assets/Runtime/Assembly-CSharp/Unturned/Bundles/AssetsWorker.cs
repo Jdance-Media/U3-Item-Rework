@@ -107,12 +107,6 @@ namespace SDG.Unturned
 		public void RequestSearch(string path, AssetOrigin origin)
 		{
 			++totalSearchLocationRequests;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			if (timingStartTimestamp == 0)
-			{
-				timingStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-			}
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
 			WorkerThreadState state = new WorkerThreadState()
 			{
@@ -161,7 +155,6 @@ namespace SDG.Unturned
 			if (busiest != null && busiest.TryAddReader())
 			{
 				Interlocked.Increment(ref extraReaderCount);
-				++totalExtraReadersStarted;
 				ThreadPool.QueueUserWorkItem(ExtraReaderThreadMain, busiest);
 			}
 		}
@@ -237,9 +230,6 @@ namespace SDG.Unturned
 				// We don't sleep while we have work to do otherwise this thread becomes the bottleneck.
 			}
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			Interlocked.Exchange(ref timingSearchFinishedTimestamp, System.Diagnostics.Stopwatch.GetTimestamp());
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 			Interlocked.Exchange(ref state.isFinishedSearching, 1);
 			Interlocked.Increment(ref totalSearchLocationsFinishedSearching);
 		}
@@ -258,10 +248,6 @@ namespace SDG.Unturned
 		{
 			DatParser datParser = new DatParser();
 			datParser.EnableMetadata = state.shouldParseMetadata;
-
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			long timingTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
 			while (shouldWorkerThreadsContinue > 0)
 			{
@@ -286,10 +272,25 @@ namespace SDG.Unturned
 
 							using (FileStream fileStream = new FileStream(config.getAssetBundlePath(), FileMode.Open, FileAccess.Read, FileShare.Read))
 							using (SHA1Stream hashStream = new SHA1Stream(fileStream))
-							using (MemoryStream memoryStream = new MemoryStream())
 							{
-								await hashStream.CopyToAsync(memoryStream);
-								data = memoryStream.ToArray();
+								data = new byte[fileStream.Length];
+								int offset = 0;
+								while (offset < data.Length)
+								{
+									int count = await hashStream.ReadAsync(data, offset, System.Math.Min(data.Length - offset, 1048576));
+									if (count < 1)
+									{
+										break;
+									}
+
+									offset += count;
+								}
+
+								if (offset < data.Length)
+								{
+									System.Array.Resize(ref data, offset);
+								}
+
 								hash = hashStream.Hash;
 							}
 
@@ -323,18 +324,6 @@ namespace SDG.Unturned
 						state.Complete(workItem.sequence, assetDefinition);
 					}
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-					long timingWorkTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-					if (workItem.itemType == WorkerThreadState.ReaderWorkItem.EItemType.MasterBundle)
-					{
-						Interlocked.Add(ref timingMasterBundleReadTicks, timingWorkTimestamp - timingTimestamp);
-					}
-					else
-					{
-						Interlocked.Add(ref timingAssetReadTicks, timingWorkTimestamp - timingTimestamp);
-					}
-					timingTimestamp = timingWorkTimestamp;
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 					continue;
 				}
 
@@ -343,12 +332,6 @@ namespace SDG.Unturned
 					// No more files to load and searcher is finished, so we can stop.
 					break;
 				}
-
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-				long timingIdleTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-				Interlocked.Add(ref timingReaderIdleTicks, timingIdleTimestamp - timingTimestamp);
-				timingTimestamp = timingIdleTimestamp;
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
 				// We don't sleep while we have work to do otherwise this thread becomes the bottleneck.
 			}
@@ -360,10 +343,6 @@ namespace SDG.Unturned
 
 			if (state.RemoveReader())
 			{
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-				Interlocked.Exchange(ref timingReadFinishedTimestamp, System.Diagnostics.Stopwatch.GetTimestamp());
-				Interlocked.Add(ref timingDeliveryOrderHash, state.deliveryOrderHash);
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 				Interlocked.Increment(ref totalSearchLocationsFinishedReading);
 			}
 		}
@@ -393,9 +372,6 @@ namespace SDG.Unturned
 			private int nextDeliverSequence;
 			private Dictionary<int, ResultItem> completedResults = new Dictionary<int, ResultItem>();
 			private int activeReaderCount = 1;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			public long deliveryOrderHash;
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 
 			/// <summary>
 			/// Warning: on worker thread this only acts as handle. Do not access.
@@ -560,15 +536,6 @@ namespace SDG.Unturned
 						++nextDeliverSequence;
 						if (next != null)
 						{
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-							if (next is AssetDefinition deliveredAsset)
-							{
-								foreach (char character in deliveredAsset.path)
-								{
-									deliveryOrderHash = (deliveryOrderHash ^ character) * 1099511628211L;
-								}
-							}
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 							owner.resultItems.Enqueue(next);
 						}
 					}
@@ -618,20 +585,10 @@ namespace SDG.Unturned
 		internal int totalSearchLocationRequests;
 		internal int totalSearchLocationsFinishedSearching;
 		internal int totalSearchLocationsFinishedReading;
-		internal int totalExtraReadersStarted;
 		internal int maxExtraReaders;
 		private int extraReaderCount;
 		private List<WorkerThreadState> states = new List<WorkerThreadState>();
 		private static CommandLineInt clAssetReaderThreads = new CommandLineInt("-AssetReaderThreads");
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-		internal long timingStartTimestamp;
-		internal long timingSearchFinishedTimestamp;
-		internal long timingReadFinishedTimestamp;
-		internal long timingAssetReadTicks;
-		internal long timingMasterBundleReadTicks;
-		internal long timingReaderIdleTicks;
-		internal long timingDeliveryOrderHash;
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 		private bool isWorking;
 
 		private string language;

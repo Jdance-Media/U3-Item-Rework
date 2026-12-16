@@ -2826,28 +2826,8 @@ namespace SDG.Unturned
 			isExiting = false;
 		}
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-		private static System.Diagnostics.Stopwatch loadingStopwatch = new System.Diagnostics.Stopwatch();
-		private static double loadingTotalSeconds;
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
-
-		[System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-		private static void LogLoadingStep(string name)
-		{
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			double seconds = loadingStopwatch.Elapsed.TotalSeconds;
-			loadingTotalSeconds += seconds;
-			UnturnedLog.info($"Level loading step \"{name}\" took {seconds:F2}s");
-			loadingStopwatch.Restart();
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
-		}
-
 		public IEnumerator init(int id)
 		{
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			loadingStopwatch.Restart();
-			loadingTotalSeconds = 0.0;
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 			LevelNavigation.load();
 
 			if (shouldUseLevelBatching)
@@ -2859,7 +2839,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded navigation.");
 #endif
 
-			LogLoadingStep("Navigation");
 			LoadingUI.NotifyLevelLoadingProgress(1 / STEPS);
 			yield return null;
 
@@ -2869,7 +2848,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded objects.");
 #endif
 
-			LogLoadingStep("Objects");
 			LoadingUI.NotifyLevelLoadingProgress(2 / STEPS);
 			yield return null;
 
@@ -2879,7 +2857,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded lighting.");
 #endif
 
-			LogLoadingStep("Lighting");
 			LoadingUI.NotifyLevelLoadingProgress(3 / STEPS);
 			yield return null;
 
@@ -2889,7 +2866,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded ground.");
 #endif
 
-			LogLoadingStep("Ground");
 			LoadingUI.NotifyLevelLoadingProgress(4 / STEPS);
 			yield return null;
 
@@ -2899,7 +2875,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded roads.");
 #endif
 
-			LogLoadingStep("Roads");
 			LoadingUI.NotifyLevelLoadingProgress(5 / STEPS);
 			yield return null;
 
@@ -2909,7 +2884,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded nodes.");
 #endif
 
-			LogLoadingStep("Nodes");
 			LoadingUI.NotifyLevelLoadingProgress(6 / STEPS);
 			yield return null;
 
@@ -2919,7 +2893,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded items.");
 #endif
 
-			LogLoadingStep("Items");
 			LoadingUI.NotifyLevelLoadingProgress(7 / STEPS);
 			yield return null;
 
@@ -2929,7 +2902,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded players.");
 #endif
 
-			LogLoadingStep("Players");
 			LoadingUI.NotifyLevelLoadingProgress(8 / STEPS);
 			yield return null;
 
@@ -2939,7 +2911,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded zombies.");
 #endif
 
-			LogLoadingStep("Zombies");
 			LoadingUI.NotifyLevelLoadingProgress(9 / STEPS);
 			yield return null;
 
@@ -2949,7 +2920,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded vehicles.");
 #endif
 
-			LogLoadingStep("Vehicles");
 			LoadingUI.NotifyLevelLoadingProgress(10 / STEPS);
 			yield return null;
 
@@ -2959,7 +2929,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded animals.");
 #endif
 
-			LogLoadingStep("Animals");
 			LoadingUI.NotifyLevelLoadingProgress(11 / STEPS);
 			yield return null;
 
@@ -2969,7 +2938,6 @@ namespace SDG.Unturned
 			UnturnedLog.info("Loaded visibility.");
 #endif
 
-			LogLoadingStep("Visibility");
 			LoadingUI.NotifyLevelLoadingProgress(12 / STEPS);
 			yield return null;
 
@@ -2978,7 +2946,6 @@ namespace SDG.Unturned
 
 			loadingSteps?.Invoke();
 
-			LogLoadingStep("loadingSteps");
 			LoadingUI.NotifyLevelLoadingProgress(13 / STEPS);
 			yield return null;
 
@@ -3011,7 +2978,6 @@ namespace SDG.Unturned
 			CullingVolumeManager.Get().RefreshOverlappingObjects();
 #endif // !DEDICATED_SERVER
 
-			LogLoadingStep("Legacy conversion and culling volumes");
 			LoadingUI.NotifyLevelLoadingProgress(14 / STEPS);
 			yield return null;
 
@@ -3019,13 +2985,11 @@ namespace SDG.Unturned
 			{
 				LevelBatching.Get()?.ApplyTextureAtlas();
 
-				LogLoadingStep("Texture atlas");
 				LoadingUI.NotifyLevelLoadingProgress(15 / STEPS);
 				yield return null;
 
 				LevelBatching.Get()?.ApplyStaticBatching();
 
-				LogLoadingStep("Static batching");
 				LoadingUI.NotifyLevelLoadingProgress(16 / STEPS);
 				yield return null;
 			}
@@ -3055,14 +3019,12 @@ namespace SDG.Unturned
 
 			Physics.gravity = new Vector3(0, info.configData.Gravity, 0);
 
-			LogLoadingStep("Static volumes and hashes");
 			LoadingUI.NotifyLevelLoadingProgress(17 / STEPS);
 			yield return null;
 
 			Resources.UnloadUnusedAssets();
 			System.GC.Collect();
 
-			LogLoadingStep("Unload unused assets");
 			LoadingUI.NotifyLevelLoadingProgress(18 / STEPS);
 			yield return null;
 
@@ -3099,26 +3061,21 @@ namespace SDG.Unturned
 #endif
 			}
 
-			LogLoadingStep("Editor objects");
 			yield return null;
 
 			onPrePreLevelLoaded?.Invoke(id);
-			LogLoadingStep("onPrePreLevelLoaded");
 
 			yield return null;
 
 			onPreLevelLoaded?.Invoke(id);
-			LogLoadingStep("onPreLevelLoaded");
 
 			yield return null;
 
 			onLevelLoaded?.Invoke(id);
-			LogLoadingStep("onLevelLoaded");
 
 			yield return null;
 
 			onPostLevelLoaded?.Invoke(id);
-			LogLoadingStep("onPostLevelLoaded");
 
 			yield return null;
 
@@ -3158,7 +3115,6 @@ namespace SDG.Unturned
 				}
 			}
 
-			LogLoadingStep("Hardcoded special events");
 			LoadingUI.NotifyLevelLoadingProgress(19 / STEPS);
 			yield return null;
 
@@ -3167,9 +3123,6 @@ namespace SDG.Unturned
 				SpawnTableTool.LogAllSpawnTables();
 			}
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-			UnturnedLog.info($"Level loading took {loadingTotalSeconds:F2}s");
-#endif // UNITY_EDITOR || DEVELOPMENT_BUILD
 			_isLoaded = true;
 			isLoadingContent = false;
 

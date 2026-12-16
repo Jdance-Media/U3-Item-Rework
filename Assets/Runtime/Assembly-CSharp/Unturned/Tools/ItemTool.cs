@@ -716,11 +716,22 @@ namespace SDG.Unturned
 				return -1;
 			}
 
-			bool isEligibleForCaching = state == null && skinAsset == null && x == itemAsset.size_x * 50 && y == itemAsset.size_y * 50 && !readableOnCPU;
+			bool isEligibleForCaching = x == itemAsset.size_x * 50 && y == itemAsset.size_y * 50 && !scale && !readableOnCPU;
+			ItemIconCacheKey cacheKey = new ItemIconCacheKey();
 			if (isEligibleForCaching)
 			{
+				cacheKey.itemAsset = itemAsset;
+				cacheKey.skinAsset = skinAsset;
+				cacheKey.tags = tags ?? string.Empty;
+				cacheKey.dynamicProps = dynamic_props ?? string.Empty;
+				if (state is IItemStateAppearance stateAppearance)
+				{
+					cacheKey.hasAppearance = true;
+					cacheKey.appearance = stateAppearance.GetAppearanceKey();
+				}
+
 				Texture2D texture;
-				if (iconCache.TryGetValue(itemAsset, out texture))
+				if (iconCache.TryGetValue(cacheKey, out texture))
 				{
 					if (texture != null)
 					{
@@ -729,13 +740,13 @@ namespace SDG.Unturned
 					}
 					else
 					{
-						iconCache.Remove(itemAsset);
+						iconCache.Remove(cacheKey);
 					}
 				}
 
 				foreach (ItemIconInfo existingRequest in icons)
 				{
-					if (existingRequest.isEligibleForCaching && existingRequest.itemAsset == itemAsset)
+					if (existingRequest.isEligibleForCaching && existingRequest.cacheKey.Equals(cacheKey))
 					{
 						existingRequest.callback += callback;
 						return existingRequest.handle;
@@ -760,6 +771,7 @@ namespace SDG.Unturned
 			info.scale = scale;
 			info.readableOnCPU = readableOnCPU;
 			info.isEligibleForCaching = isEligibleForCaching;
+			info.cacheKey = cacheKey;
 			info.callback = callback;
 			info.handle = handleCounter;
 			icons.Enqueue(info);
@@ -1124,9 +1136,25 @@ namespace SDG.Unturned
 
 				if (info.isEligibleForCaching)
 				{
-					if (!iconCache.ContainsKey(info.itemAsset))
+					bool hasSameAppearance = !(info.itemState is IItemStateAppearance stateAppearance) || stateAppearance.GetAppearanceKey() == info.cacheKey.appearance;
+					if (hasSameAppearance && !iconCache.ContainsKey(info.cacheKey))
 					{
-						iconCache.Add(info.itemAsset, texture);
+						if (info.cacheKey.skinAsset != null || info.cacheKey.hasAppearance)
+						{
+							if (iconVariantCount < ICON_VARIANT_CACHE_CAPACITY)
+							{
+								++iconVariantCount;
+							}
+							else
+							{
+								iconCache.Remove(iconVariantRing[iconVariantIndex]);
+							}
+
+							iconVariantRing[iconVariantIndex] = info.cacheKey;
+							iconVariantIndex = (iconVariantIndex + 1) % ICON_VARIANT_CACHE_CAPACITY;
+						}
+
+						iconCache.Add(info.cacheKey, texture);
 					}
 				}
 			}
@@ -1162,7 +1190,11 @@ namespace SDG.Unturned
 		private ItemIconInfo pendingInfo;
 
 		private static ItemTool tool;
-		private static Dictionary<ItemAsset, Texture2D> iconCache = new Dictionary<ItemAsset, Texture2D>();
+		private static Dictionary<ItemIconCacheKey, Texture2D> iconCache = new Dictionary<ItemIconCacheKey, Texture2D>();
+		private const int ICON_VARIANT_CACHE_CAPACITY = 64;
+		private static ItemIconCacheKey[] iconVariantRing = new ItemIconCacheKey[ICON_VARIANT_CACHE_CAPACITY];
+		private static int iconVariantIndex;
+		private static int iconVariantCount;
 		private static Dictionary<int, int> cachedAttachmentEventHookCount = new Dictionary<int, int>();
 		private static List<GunAttachmentEventHook> tempAttachmentEventHooks = new List<GunAttachmentEventHook>();
 	}
