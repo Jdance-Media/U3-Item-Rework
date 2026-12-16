@@ -940,42 +940,43 @@ namespace SDG.Unturned
 
 			seq++;
 
-			for (int clientIndex = 0; clientIndex < Provider.clients.Count; clientIndex++)
-			{
-				SteamPlayer client = Provider.clients[clientIndex];
+			ushort updateCount = 0;
+			animalsToSend.Clear();
 
-				if (client == null || client.player == null)
+			for (int animalIndex = 0; animalIndex < animals.Count; animalIndex++)
+			{
+				Animal animal = animals[animalIndex];
+
+				if (animal == null || !animal.isUpdated)
 				{
 					continue;
 				}
 
-				ushort updateCount = 0;
-				animalsToSend.Clear();
+				animalsToSend.Add(animal);
+				updateCount++;
+			}
 
-				for (int animalIndex = 0; animalIndex < animals.Count; animalIndex++)
+			if (updateCount > 0)
+			{
+				PooledTransportConnectionList transportConnections = TransportConnectionListPool.Get();
+				for (int clientIndex = 0; clientIndex < Provider.clients.Count; clientIndex++)
 				{
-					Animal animal = animals[animalIndex];
+					SteamPlayer client = Provider.clients[clientIndex];
 
-					if (animal == null || !animal.isUpdated)
+					if (client == null || client.player == null)
 					{
 						continue;
 					}
 
-					animalsToSend.Add(animal);
-					updateCount++;
-				}
-
-				if (updateCount == 0)
-				{
-					continue;
-				}
-
-				SendAnimalStates.Invoke(ENetReliability.Unreliable, client.transportConnection, SendAnimalStates_Write, updateCount);
+					transportConnections.Add(client.transportConnection);
 
 #if WITH_NSB_LOGGING
-				client.sentAnimalUpdate = Time.realtimeSinceStartup;
-				sentAnyAnimalUpdate = Time.realtimeSinceStartup;
+					client.sentAnimalUpdate = Time.realtimeSinceStartup;
+					sentAnyAnimalUpdate = Time.realtimeSinceStartup;
 #endif // WITH_NSB_LOGGING
+				}
+
+				SendAnimalStates.Invoke(ENetReliability.Unreliable, transportConnections, SendAnimalStates_Write, updateCount);
 			}
 
 			for (int animalIndex = 0; animalIndex < animals.Count; animalIndex++)
