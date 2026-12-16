@@ -2722,11 +2722,25 @@ namespace SDG.Unturned
 		internal HashSet<InteractableVehicle> vehiclesNeedingReplicationUpdate = new HashSet<InteractableVehicle>();
 
 		private List<InteractableVehicle> vehiclesToSend = new List<InteractableVehicle>();
+		private System.Action<NetPakWriter, Vector3> sendVehicleStatesWriteCallback;
 		private static float lastSendOverflowWarning;
 
 		private void sendVehicleStates()
 		{
 			seq++;
+
+			if (sendVehicleStatesWriteCallback == null)
+			{
+				sendVehicleStatesWriteCallback = SendVehicleStates_Write;
+			}
+
+			foreach (InteractableVehicle vehicle in vehiclesNeedingReplicationUpdate)
+			{
+				if (vehicle != null)
+				{
+					vehicle.transform.GetPositionAndRotation(out vehicle.replicationPosition, out vehicle.replicationRotation);
+				}
+			}
 
 			for (int clientIndex = 0; clientIndex < Provider.clients.Count; clientIndex++)
 			{
@@ -2762,7 +2776,7 @@ namespace SDG.Unturned
 
 				Vector3 recipientPosition = client.player.transform.position;
 				SendVehicleStates.Invoke(ENetReliability.Unreliable, client.transportConnection,
-					SendVehicleStates_Write, recipientPosition);
+					sendVehicleStatesWriteCallback, recipientPosition);
 
 #if WITH_NSB_LOGGING
 				client.sentVehicleUpdate = Time.realtimeSinceStartup;
@@ -2805,7 +2819,7 @@ namespace SDG.Unturned
 			writer.WriteUInt16((ushort) vehiclesToSend.Count);
 			foreach (InteractableVehicle vehicle in vehiclesToSend)
 			{
-				Vector3 vehiclePosition = vehicle.transform.position;
+				Vector3 vehiclePosition = vehicle.replicationPosition;
 				float sqrDistanceFromRecipient = (vehiclePosition - recipientPosition).GetHorizontalSqrMagnitude();
 				const float HIGH_QUALITY_DISTANCE = 300.0f;
 				const float SQR_HIGH_QUALITY_DISTANCE = HIGH_QUALITY_DISTANCE * HIGH_QUALITY_DISTANCE;
@@ -2824,7 +2838,7 @@ namespace SDG.Unturned
 
 				writer.WriteUInt32(vehicle.instanceID);
 				writer.WriteClampedVector3(sendPosition, fracBitCount: POSITION_FRAC_BIT_COUNT);
-				writer.WriteQuaternion(vehicle.transform.rotation, bitsPerComponent: ROTATION_BIT_COUNT);
+				writer.WriteQuaternion(vehicle.replicationRotation, bitsPerComponent: ROTATION_BIT_COUNT);
 				writer.WriteUnsignedClampedFloat(vehicle.ReplicatedSpeed, SPEED_INT_BIT_COUNT, SPEED_FRAC_BIT_COUNT);
 				writer.WriteClampedFloat(vehicle.ReplicatedForwardVelocity, FORWARD_VELOCITY_INT_BIT_COUNT, FORWARD_VELOCITY_FRAC_BIT_COUNT);
 				writer.WriteSignedNormalizedFloat(vehicle.ReplicatedSteeringInput, STEERING_BIT_COUNT);

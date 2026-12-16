@@ -646,6 +646,8 @@ namespace SDG.Unturned
 		/// If true, server should replicate latest state to clients.
 		/// </summary>
 		internal bool needsReplicationUpdate;
+		internal Vector3 replicationPosition;
+		internal Quaternion replicationRotation;
 
 		private Material[] sirenMaterials;
 
