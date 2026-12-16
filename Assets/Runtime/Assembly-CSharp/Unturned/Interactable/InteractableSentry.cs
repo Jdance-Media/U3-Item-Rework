@@ -1053,6 +1053,115 @@ namespace SDG.Unturned
 			}
 		}
 
+		private void GetTargetablePlayersInRadius(Vector3 center, float sqrRadius, List<Player> result)
+		{
+			for (int index = 0; index < Provider.clients.Count; index++)
+			{
+				Player player = Provider.clients[index].player;
+				if (player == null)
+				{
+					continue;
+				}
+
+				if (player.channel.owner.playerID.steamID == owner || player.quests.isMemberOfGroup(group))
+				{
+					continue;
+				}
+
+				if (player.life.isDead || player.animator.gesture == EPlayerGesture.ARREST_START)
+				{
+					continue;
+				}
+
+				Vector3 offset = player.transform.position - center;
+				if (offset.sqrMagnitude < sqrRadius)
+				{
+					result.Add(player);
+				}
+			}
+		}
+
+		private static void GetTargetableZombiesInRadius(Vector3 center, float sqrRadius, List<Zombie> result)
+		{
+			if (ZombieManager.regions == null)
+			{
+				return;
+			}
+
+			byte nav;
+			if (!LevelNavigation.tryGetNavigation(center, out nav))
+			{
+				return;
+			}
+
+			ZombieRegion region = ZombieManager.regions[nav];
+			if (region == null || region.zombies == null)
+			{
+				return;
+			}
+
+			for (int index = 0; index < region.zombies.Count; index++)
+			{
+				Zombie zombie = region.zombies[index];
+				if (zombie == null || zombie.isDead || !zombie.isHunting)
+				{
+					continue;
+				}
+
+				Vector3 offset = zombie.transform.position - center;
+				if (offset.sqrMagnitude < sqrRadius)
+				{
+					result.Add(zombie);
+				}
+			}
+		}
+
+		private static void GetTargetableAnimalsInRadius(Vector3 center, float sqrRadius, List<Animal> result)
+		{
+			if (AnimalManager.animals == null)
+			{
+				return;
+			}
+
+			for (int index = 0; index < AnimalManager.animals.Count; index++)
+			{
+				Animal animal = AnimalManager.animals[index];
+				if (animal.isDead)
+				{
+					continue;
+				}
+
+				Vector3 offset = animal.transform.position - center;
+				if (offset.sqrMagnitude < sqrRadius)
+				{
+					result.Add(animal);
+				}
+			}
+		}
+
+		private void GetTargetableVehiclesInRadius(Vector3 center, float sqrRadius, List<InteractableVehicle> result)
+		{
+			if (VehicleManager.vehicles == null)
+			{
+				return;
+			}
+
+			for (int index = 0; index < VehicleManager.vehicles.Count; index++)
+			{
+				InteractableVehicle vehicle = VehicleManager.vehicles[index];
+				if (vehicle.isDead || vehicle.isInsideSafezone || !vehicle.anySeatsOccupied || vehicle.IsFriendlyToSentry(this))
+				{
+					continue;
+				}
+
+				Vector3 offset = vehicle.transform.position - center;
+				if (offset.sqrMagnitude < sqrRadius)
+				{
+					result.Add(vehicle);
+				}
+			}
+		}
+
 		private void ScanForTargets(Vector3 fromPoint)
 		{
 			float targetDistance = sentryAsset.detectionRadius;
@@ -1082,7 +1191,7 @@ namespace SDG.Unturned
 				float sqrPlayerScanDistance = targetPlayer != null ? sqrTargetLossDistance : sqrClosestDistance;
 
 				playersInRadius.Clear();
-				PlayerTool.getPlayersInRadius(fromPoint, sqrPlayerScanDistance, playersInRadius);
+				GetTargetablePlayersInRadius(fromPoint, sqrPlayerScanDistance, playersInRadius);
 
 				for (int index = 0; index < playersInRadius.Count; index++)
 				{
@@ -1168,7 +1277,7 @@ namespace SDG.Unturned
 				float sqrZombieScanDistance = !hasAnyPendingTarget && targetZombie != null ? sqrTargetLossDistance : sqrClosestDistance;
 
 				zombiesInRadius.Clear();
-				ZombieManager.getZombiesInRadius(fromPoint, sqrZombieScanDistance, zombiesInRadius);
+				GetTargetableZombiesInRadius(fromPoint, sqrZombieScanDistance, zombiesInRadius);
 
 				for (int index = 0; index < zombiesInRadius.Count; index++)
 				{
@@ -1249,7 +1358,7 @@ namespace SDG.Unturned
 				float sqrAnimalScanDistance = !hasAnyPendingTarget && targetAnimal != null ? sqrTargetLossDistance : sqrClosestDistance;
 
 				animalsInRadius.Clear();
-				AnimalManager.getAnimalsInRadius(fromPoint, sqrAnimalScanDistance, animalsInRadius);
+				GetTargetableAnimalsInRadius(fromPoint, sqrAnimalScanDistance, animalsInRadius);
 
 				for (int index = 0; index < animalsInRadius.Count; index++)
 				{
@@ -1315,7 +1424,7 @@ namespace SDG.Unturned
 				float sqrVehicleScanDistance = !hasAnyPendingTarget && targetVehicle != null ? sqrTargetLossDistance : sqrClosestDistance;
 
 				vehiclesInRadius.Clear();
-				VehicleManager.getVehiclesInRadius(fromPoint, sqrVehicleScanDistance, vehiclesInRadius);
+				GetTargetableVehiclesInRadius(fromPoint, sqrVehicleScanDistance, vehiclesInRadius);
 
 				for (int index = 0; index < vehiclesInRadius.Count; index++)
 				{
