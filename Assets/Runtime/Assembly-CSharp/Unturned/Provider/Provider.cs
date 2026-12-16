@@ -524,9 +524,22 @@ namespace SDG.Unturned
 		{
 			PooledTransportConnectionList list = TransportConnectionListPool.Get();
 			float sqrRadius = radius * radius;
+			bool canUseRegions = Regions.tryGetCoordinate(position, out byte region_x, out byte region_y);
+			int regionDistance = (int) (Mathf.Abs(radius) / Regions.REGION_SIZE) + 2;
 			foreach (SteamPlayer client in _clients)
 			{
-				if (client.player != null && (client.player.transform.position - position).sqrMagnitude < sqrRadius)
+				if (client.player == null)
+				{
+					continue;
+				}
+
+				PlayerMovement movement = client.player.movement;
+				if (canUseRegions && movement.region_x != 255 && (Mathf.Abs(movement.region_x - region_x) > regionDistance || Mathf.Abs(movement.region_y - region_y) > regionDistance))
+				{
+					continue;
+				}
+
+				if ((client.player.transform.position - position).sqrMagnitude < sqrRadius)
 				{
 					list.Add(client.transportConnection);
 				}
@@ -544,6 +557,8 @@ namespace SDG.Unturned
 		{
 			PooledTransportConnectionList list = TransportConnectionListPool.Get();
 			float sqrRadius = radius * radius;
+			bool canUseRegions = Regions.tryGetCoordinate(position, out byte region_x, out byte region_y);
+			int regionDistance = (int) (Mathf.Abs(radius) / Regions.REGION_SIZE) + 2;
 			foreach (SteamPlayer client in _clients)
 			{
 #if !DEDICATED_SERVER
@@ -551,7 +566,18 @@ namespace SDG.Unturned
 					continue;
 #endif // !DEDICATED_SERVER
 
-				if (client.player != null && (client.player.transform.position - position).sqrMagnitude < sqrRadius)
+				if (client.player == null)
+				{
+					continue;
+				}
+
+				PlayerMovement movement = client.player.movement;
+				if (canUseRegions && movement.region_x != 255 && (Mathf.Abs(movement.region_x - region_x) > regionDistance || Mathf.Abs(movement.region_y - region_y) > regionDistance))
+				{
+					continue;
+				}
+
+				if ((client.player.transform.position - position).sqrMagnitude < sqrRadius)
 				{
 					list.Add(client.transportConnection);
 				}
