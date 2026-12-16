@@ -65,6 +65,8 @@ namespace SDG.NetTransport.SteamNetworkingSockets
 				Log("Client disconnect from {0} result: {1}", connection, result);
 			}
 
+			ReleasePendingMessages();
+
 			Framework.Utilities.TimeUtility.updated -= OnUpdate;
 
 			if (didSetupDebugOutput)
@@ -107,7 +109,10 @@ namespace SDG.NetTransport.SteamNetworkingSockets
 			size = 0;
 
 			if (!isConnected || didCloseConnection)
+			{
+				ReleasePendingMessages();
 				return false;
+			}
 
 #if SNS_LOG_PING
 			if (Steamworks.SteamNetworkingSockets.GetQuickConnectionStatus(connection, out SteamNetworkingQuickConnectionStatus info))
@@ -118,37 +123,58 @@ namespace SDG.NetTransport.SteamNetworkingSockets
 
 			while (true)
 			{
-				int messageCount = Steamworks.SteamNetworkingSockets.ReceiveMessagesOnConnection(connection, messageAddresses, messageAddresses.Length);
-				if (messageCount < 1)
-					return false;
+				if (pendingMessageIndex >= pendingMessageCount)
+				{
+					pendingMessageIndex = 0;
+					pendingMessageCount = Steamworks.SteamNetworkingSockets.ReceiveMessagesOnConnection(connection, messageAddresses, messageAddresses.Length);
+					if (pendingMessageCount < 1)
+					{
+						pendingMessageCount = 0;
+						return false;
+					}
+				}
 
-				IntPtr messageAddress = messageAddresses[0];
-				SteamNetworkingMessage_t message = Marshal.PtrToStructure<SteamNetworkingMessage_t>(messageAddress);
+				IntPtr messageAddress = messageAddresses[pendingMessageIndex];
+				++pendingMessageIndex;
+				IntPtr messageData = Marshal.ReadIntPtr(messageAddress);
+				int messageSize = Marshal.ReadInt32(messageAddress, IntPtr.Size);
 
-				if (message.m_pData == IntPtr.Zero || message.m_cbSize < 1)
+				if (messageData == IntPtr.Zero || messageSize < 1)
 				{
 					// Yes, this can actually happen for some reason.
 					SteamNetworkingMessage_t.Release(messageAddress);
-					DebugLog("Client dropping empty message from server (Size: {0})", message.m_cbSize);
+					DebugLog("Client dropping empty message from server (Size: {0})", messageSize);
 					continue;
 				}
 
-				size = message.m_cbSize;
+				size = messageSize;
 				if (size > buffer.Length)
 				{
 					size = buffer.Length;
-					DebugLog("Client received {0} byte message from server (truncated from {1} bytes)", size, message.m_cbSize);
+					DebugLog("Client received {0} byte message from server (truncated from {1} bytes)", size, messageSize);
 				}
 				else
 				{
 					DebugLog("Client received {0} byte message from server", size);
 				}
 
-				Marshal.Copy(message.m_pData, buffer, 0, (int) size);
+				Marshal.Copy(messageData, buffer, 0, (int) size);
 
 				SteamNetworkingMessage_t.Release(messageAddress);
 				return true;
 			}
+		}
+
+		private void ReleasePendingMessages()
+		{
+			while (pendingMessageIndex < pendingMessageCount)
+			{
+				SteamNetworkingMessage_t.Release(messageAddresses[pendingMessageIndex]);
+				++pendingMessageIndex;
+			}
+
+			pendingMessageIndex = 0;
+			pendingMessageCount = 0;
 		}
 
 		public bool TryGetIPv4Address(out IPv4Address address)
@@ -592,6 +618,8 @@ namespace SDG.NetTransport.SteamNetworkingSockets
 		/// <summary>
 		/// Recycled array for every read call.
 		/// </summary>
-		private IntPtr[] messageAddresses = new IntPtr[1];
+		private IntPtr[] messageAddresses = new IntPtr[64];
+		private int pendingMessageCount;
+		private int pendingMessageIndex;
 	}
 }

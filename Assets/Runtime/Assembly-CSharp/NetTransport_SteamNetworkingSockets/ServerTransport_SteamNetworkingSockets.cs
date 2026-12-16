@@ -110,6 +110,7 @@ namespace SDG.NetTransport.SteamNetworkingSockets
 			steamNetConnectionStatusChanged.Dispose();
 			steamNetAuthenticationStatusChanged.Dispose();
 			steamNetworkingFakeIpResultCallback?.Dispose();
+			ReleasePendingMessages();
 
 			if (ipListenSocket != HSteamListenSocket.Invalid)
 			{
@@ -155,43 +156,53 @@ namespace SDG.NetTransport.SteamNetworkingSockets
 		{
 			while (true)
 			{
-				int messageCount = SteamGameServerNetworkingSockets.ReceiveMessagesOnPollGroup(pollGroup, messageAddresses, messageAddresses.Length);
-				if (messageCount < 1)
-					break;
+				if (pendingMessageIndex >= pendingMessageCount)
+				{
+					pendingMessageIndex = 0;
+					pendingMessageCount = SteamGameServerNetworkingSockets.ReceiveMessagesOnPollGroup(pollGroup, messageAddresses, messageAddresses.Length);
+					if (pendingMessageCount < 1)
+					{
+						pendingMessageCount = 0;
+						break;
+					}
+				}
 
-				IntPtr messageAddress = messageAddresses[0];
-				SteamNetworkingMessage_t message = Marshal.PtrToStructure<SteamNetworkingMessage_t>(messageAddress);
+				IntPtr messageAddress = messageAddresses[pendingMessageIndex];
+				++pendingMessageIndex;
+				IntPtr messageData = Marshal.ReadIntPtr(messageAddress);
+				int messageSize = Marshal.ReadInt32(messageAddress, IntPtr.Size);
+				HSteamNetConnection messageConnection = new HSteamNetConnection((uint) Marshal.ReadInt32(messageAddress, IntPtr.Size + 4));
 
-				if (message.m_pData == IntPtr.Zero || message.m_cbSize < 1)
+				if (messageData == IntPtr.Zero || messageSize < 1)
 				{
 					// Yes, this can actually happen for some reason.
 					SteamNetworkingMessage_t.Release(messageAddress);
-					DebugLog("Server dropping empty message from {0} (Size: {1})", IdentityToString(ref message), message.m_cbSize);
+					DebugLog("Server dropping empty message from {0} (Size: {1})", messageConnection, messageSize);
 					continue;
 				}
 
-				TransportConnection_SteamNetworkingSockets steamTransportConnection = FindConnection(message.m_conn);
+				TransportConnection_SteamNetworkingSockets steamTransportConnection = FindConnection(messageConnection);
 				if (steamTransportConnection == null || steamTransportConnection.wasClosed)
 				{
 					SteamNetworkingMessage_t.Release(messageAddress);
-					DebugLog("Server dropping message from {0}", IdentityToString(ref message));
+					DebugLog("Server dropping message from {0}", messageConnection);
 					continue;
 				}
 
 				transportConnection = steamTransportConnection;
 
-				size = message.m_cbSize;
+				size = messageSize;
 				if (size > buffer.Length)
 				{
 					size = buffer.Length;
-					DebugLog("Server received {0} byte message from {1} (truncated from {2} bytes)", size, IdentityToString(ref message), message.m_cbSize);
+					DebugLog("Server received {0} byte message from {1} (truncated from {2} bytes)", size, steamTransportConnection, messageSize);
 				}
 				else
 				{
-					DebugLog("Server received {0} byte message from {1}", size, IdentityToString(ref message));
+					DebugLog("Server received {0} byte message from {1}", size, steamTransportConnection);
 				}
 
-				Marshal.Copy(message.m_pData, buffer, 0, (int) size);
+				Marshal.Copy(messageData, buffer, 0, (int) size);
 
 				SteamNetworkingMessage_t.Release(messageAddress);
 				return true;
@@ -200,6 +211,18 @@ namespace SDG.NetTransport.SteamNetworkingSockets
 			size = 0;
 			transportConnection = default;
 			return false;
+		}
+
+		private void ReleasePendingMessages()
+		{
+			while (pendingMessageIndex < pendingMessageCount)
+			{
+				SteamNetworkingMessage_t.Release(messageAddresses[pendingMessageIndex]);
+				++pendingMessageIndex;
+			}
+
+			pendingMessageIndex = 0;
+			pendingMessageCount = 0;
 		}
 
 		internal void CloseConnection(TransportConnection_SteamNetworkingSockets transportConnection)
@@ -457,7 +480,9 @@ namespace SDG.NetTransport.SteamNetworkingSockets
 		private HSteamListenSocket p2pListenSocket = HSteamListenSocket.Invalid;
 		private HSteamNetPollGroup pollGroup;
 		private List<TransportConnection_SteamNetworkingSockets> transportConnections = new List<TransportConnection_SteamNetworkingSockets>();
-		private IntPtr[] messageAddresses = new IntPtr[1];
+		private IntPtr[] messageAddresses = new IntPtr[64];
+		private int pendingMessageCount;
+		private int pendingMessageIndex;
 		private bool didSetupDebugOutput;
 
 		/// <summary>
