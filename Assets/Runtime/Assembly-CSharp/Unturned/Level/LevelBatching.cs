@@ -70,6 +70,7 @@ namespace SDG.Unturned
 			loggedMeshes.Clear();
 			loggedTextures.Clear();
 			loggedMaterials.Clear();
+			materialAtlasInfos.Clear();
 			staticBatchingMeshRenderers.Clear();
 
 			maxTextureSize = Level.info.configData?.Batching_Max_Texture_Size ?? -1;
@@ -165,6 +166,7 @@ namespace SDG.Unturned
 
 			// 1x1 textures are unused after atlas is generated.
 			DestroyColorTextures();
+			materialAtlasInfos.Clear();
 
 			watch.Stop();
 			UnturnedLog.info($"Level texture atlas generation took: {watch.ElapsedMilliseconds}ms");
@@ -429,18 +431,42 @@ namespace SDG.Unturned
 				return null;
 			}
 
+			MaterialAtlasInfo info;
+			if (!materialAtlasInfos.TryGetValue(material, out info))
+			{
+				info = GetMaterialAtlasInfo(material, renderer);
+				materialAtlasInfos.Add(material, info);
+			}
+
+			if (info.group != null)
+			{
+				TextureUsers batchable = info.group.GetOrAddListForTexture(info.textureConfiguration);
+				batchable.isGeneratedTexture = info.isGeneratedTexture;
+				batchable.renderersUsingTexture.Add(renderer);
+				return batchable;
+			}
+			else
+			{
+				return null;
+			}
+		}
+
+		private MaterialAtlasInfo GetMaterialAtlasInfo(Material material, Renderer renderer)
+		{
+			MaterialAtlasInfo info = new MaterialAtlasInfo();
+
 			if (material.name.EndsWith(" (Instance)", System.StringComparison.Ordinal))
 			{
 				if (shouldLogTextureAtlasExclusions && loggedMaterials.Add(material))
 				{
 					UnturnedLog.info($"Excluding material \"{material.name}\" renderer \"{renderer.GetSceneHierarchyPath()}\" from atlas because it was probably instantiated for dynamic use");
 				}
-				return null;
+				return info;
 			}
 
 			Shader shader = material.shader;
 			if (shader == null)
-				return null;
+				return info;
 
 			if (!material.HasProperty(propertyID_MainTex))
 			{
@@ -448,7 +474,7 @@ namespace SDG.Unturned
 				{
 					UnturnedLog.info($"Excluding material \"{material.name}\" renderer \"{renderer.GetSceneHierarchyPath()}\" from atlas because shader \"{shader.name}\" does not use a main texture");
 				}
-				return null;
+				return info;
 			}
 
 			ShaderGroup group = null;
@@ -486,7 +512,7 @@ namespace SDG.Unturned
 					{
 						UnturnedLog.info($"Excluding texture \"{texture.name}\" in material \"{material.name}\" renderer \"{renderer.GetSceneHierarchyPath()}\" from atlas because dimensions ({texture.width}x{texture.height}) are higher than limit ({maxTextureSize}x{maxTextureSize})");
 					}
-					return null;
+					return info;
 				}
 
 				if (texture.wrapMode != TextureWrapMode.Clamp)
@@ -495,7 +521,7 @@ namespace SDG.Unturned
 					{
 						UnturnedLog.info($"Excluding texture \"{texture.name}\" in material \"{material.name}\" renderer \"{renderer.GetSceneHierarchyPath()}\" from atlas because Wrap Mode ({texture.wrapMode}) is not Clamp");
 					}
-					return null;
+					return info;
 				}
 
 				if (shader.name == "Standard (Decalable)")
@@ -527,17 +553,10 @@ namespace SDG.Unturned
 				}
 			}
 
-			if (group != null)
-			{
-				TextureUsers batchable = group.GetOrAddListForTexture(textureConfiguration);
-				batchable.isGeneratedTexture = isGeneratedTexture;
-				batchable.renderersUsingTexture.Add(renderer);
-				return batchable;
-			}
-			else
-			{
-				return null;
-			}
+			info.group = group;
+			info.textureConfiguration = textureConfiguration;
+			info.isGeneratedTexture = isGeneratedTexture;
+			return info;
 		}
 
 		private void AddMesh(MeshFilter meshFilter, MeshRenderer meshRenderer)
@@ -930,6 +949,8 @@ namespace SDG.Unturned
 		/// </summary>
 		private Dictionary<Material, Texture2D> colorTextures = new Dictionary<Material, Texture2D>();
 
+		private Dictionary<Material, MaterialAtlasInfo> materialAtlasInfos = new Dictionary<Material, MaterialAtlasInfo>();
+
 		/// <summary>
 		/// Tracks which mesh filters and skinned mesh renderers were referencing a given mesh.
 		/// </summary>
@@ -1023,6 +1044,13 @@ namespace SDG.Unturned
 			{
 				batchableTextures.Clear();
 			}
+		}
+
+		private struct MaterialAtlasInfo
+		{
+			public ShaderGroup group;
+			public UniqueTextureConfiguration textureConfiguration;
+			public bool isGeneratedTexture;
 		}
 
 		/// <summary>
