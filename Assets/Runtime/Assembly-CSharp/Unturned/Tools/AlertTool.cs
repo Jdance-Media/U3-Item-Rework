@@ -18,6 +18,8 @@ namespace SDG.Unturned
 		private static List<Zombie> zombiesInRadius = new List<Zombie>();
 		private static List<Animal> animalsInRadius = new List<Animal>();
 
+		private const float ALERT_POSITION_PADDING = 2.0f;
+
 		private static bool check(Vector3 forward, Vector3 offset, float sqrRadius, bool sneak, Vector3 spotlightDir, bool isSpotlightOn, bool isLightSensitive)
 		{
 			if (isSpotlightOn && offset.sqrMagnitude < 576)
@@ -43,6 +45,93 @@ namespace SDG.Unturned
 			}
 
 			return true;
+		}
+
+		private static void GetAliveZombiesInRadius(Vector3 center, float radius, Player huntedPlayer, List<Zombie> result)
+		{
+			if (ZombieManager.regions == null)
+			{
+				return;
+			}
+
+			byte nav;
+			if (!LevelNavigation.tryGetNavigation(center, out nav))
+			{
+				return;
+			}
+
+			ZombieRegion region = ZombieManager.regions[nav];
+			if (region == null || region.zombies == null)
+			{
+				return;
+			}
+
+			float sqrRadius = radius * radius;
+			float paddedRadius = radius + ALERT_POSITION_PADDING;
+			float sqrPaddedRadius = paddedRadius * paddedRadius;
+			bool canUseStoredPosition = ZombieManager.regionsWithPlayers != null && ZombieManager.regionsWithPlayers.Contains(nav);
+
+			for (int index = 0; index < region.zombies.Count; index++)
+			{
+				Zombie zombie = region.zombies[index];
+
+				if (zombie == null || zombie.isDead)
+				{
+					continue;
+				}
+
+				if (huntedPlayer != null && !zombie.checkAlert(huntedPlayer))
+				{
+					continue;
+				}
+
+				if (canUseStoredPosition && (zombie.lastUpdatedPosition - center).sqrMagnitude > sqrPaddedRadius)
+				{
+					continue;
+				}
+
+				Vector3 offset = zombie.transform.position - center;
+
+				if (offset.sqrMagnitude < sqrRadius)
+				{
+					result.Add(zombie);
+				}
+			}
+		}
+
+		private static void GetAliveAnimalsInRadius(Vector3 center, float radius, List<Animal> result)
+		{
+			if (AnimalManager.animals == null)
+			{
+				return;
+			}
+
+			float sqrRadius = radius * radius;
+			float paddedRadius = radius + ALERT_POSITION_PADDING;
+			float sqrPaddedRadius = paddedRadius * paddedRadius;
+			bool canUseStoredPosition = Dedicator.IsDedicatedServer;
+
+			for (int index = 0; index < AnimalManager.animals.Count; index++)
+			{
+				Animal animal = AnimalManager.animals[index];
+
+				if (animal == null || animal.isDead)
+				{
+					continue;
+				}
+
+				if (canUseStoredPosition && (animal.LastUpdatePosition - center).sqrMagnitude > sqrPaddedRadius)
+				{
+					continue;
+				}
+
+				Vector3 offset = animal.transform.position - center;
+
+				if (offset.sqrMagnitude < sqrRadius)
+				{
+					result.Add(animal);
+				}
+			}
 		}
 
 		/// <summary>
@@ -100,7 +189,7 @@ namespace SDG.Unturned
 				}
 
 				zombiesInRadius.Clear();
-				ZombieManager.getZombiesInRadius(position, sqrRadius, zombiesInRadius);
+				GetAliveZombiesInRadius(position, radius, player, zombiesInRadius);
 
 				for (int index = 0; index < zombiesInRadius.Count; index++)
 				{
@@ -116,14 +205,15 @@ namespace SDG.Unturned
 						continue;
 					}
 
-					Vector3 offset = zombie.transform.position - position;
+					Vector3 zombiePosition = zombie.transform.position;
+					Vector3 offset = zombiePosition - position;
 
 					if (!check(zombie.transform.forward, offset, sqrRadius, sneak, spotDir, isSpotOn, zombie.speciality.IsDLVolatile()))
 					{
 						continue;
 					}
 
-					Vector3 rayStart = zombie.transform.position + Vector3.up;
+					Vector3 rayStart = zombiePosition + Vector3.up;
 					Physics.Raycast(rayStart, -offset, out hit, offset.magnitude * 0.95f, RayMasks.BLOCK_VISION);
 #if ALERT_LINE_OF_SIGHT_GIZMOS
 					RuntimeGizmos.Get().Linecast(rayStart, rayStart - offset, hit, Color.green, Color.red);
@@ -139,7 +229,7 @@ namespace SDG.Unturned
 			}
 
 			animalsInRadius.Clear();
-			AnimalManager.getAnimalsInRadius(position, sqrRadius, animalsInRadius);
+			GetAliveAnimalsInRadius(position, radius, animalsInRadius);
 
 			for (int index = 0; index < animalsInRadius.Count; index++)
 			{
@@ -159,14 +249,15 @@ namespace SDG.Unturned
 				{
 					if (!animal.isFleeing)
 					{
-						Vector3 offset = animal.transform.position - position;
+						Vector3 animalPosition = animal.transform.position;
+						Vector3 offset = animalPosition - position;
 
 						if (!check(animal.transform.forward, offset, sqrRadius, sneak, spotDir, isSpotOn, false))
 						{
 							continue;
 						}
 
-						Vector3 rayStart = animal.transform.position + Vector3.up;
+						Vector3 rayStart = animalPosition + Vector3.up;
 						Physics.Raycast(rayStart, -offset, out hit, offset.magnitude * 0.95f, RayMasks.BLOCK_VISION);
 #if ALERT_LINE_OF_SIGHT_GIZMOS
 						RuntimeGizmos.Get().Linecast(rayStart, rayStart - offset, hit, Color.green, Color.red);
@@ -187,14 +278,15 @@ namespace SDG.Unturned
 						continue;
 					}
 
-					Vector3 offset = animal.transform.position - position;
+					Vector3 animalPosition = animal.transform.position;
+					Vector3 offset = animalPosition - position;
 
 					if (!check(animal.transform.forward, offset, sqrRadius, sneak, spotDir, isSpotOn, false))
 					{
 						continue;
 					}
 
-					Vector3 rayStart = animal.transform.position + Vector3.up;
+					Vector3 rayStart = animalPosition + Vector3.up;
 					Physics.Raycast(rayStart, -offset, out hit, offset.magnitude * 0.95f, RayMasks.BLOCK_VISION);
 #if ALERT_LINE_OF_SIGHT_GIZMOS
 					RuntimeGizmos.Get().Linecast(rayStart, rayStart - offset, hit, Color.green, Color.red);
@@ -217,14 +309,12 @@ namespace SDG.Unturned
 		/// <param name="radius">The detection radius.</param>
 		public static void alert(Vector3 position, float radius)
 		{
-			float sqrRadius = radius * radius;
-
 			LogAlert("Position: {0} Radius: {1}", position, radius);
 
 			if (LevelNavigation.checkNavigation(position))
 			{
 				zombiesInRadius.Clear();
-				ZombieManager.getZombiesInRadius(position, sqrRadius, zombiesInRadius);
+				GetAliveZombiesInRadius(position, radius, null, zombiesInRadius);
 
 				for (int index = 0; index < zombiesInRadius.Count; index++)
 				{
@@ -240,7 +330,7 @@ namespace SDG.Unturned
 			}
 
 			animalsInRadius.Clear();
-			AnimalManager.getAnimalsInRadius(position, sqrRadius, animalsInRadius);
+			GetAliveAnimalsInRadius(position, radius, animalsInRadius);
 
 			for (int index = 0; index < animalsInRadius.Count; index++)
 			{

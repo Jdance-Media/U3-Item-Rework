@@ -50,6 +50,7 @@ namespace SDG.Unturned
 		}
 
 		private Vector3 lastUpdatePos;
+		internal Vector3 LastUpdatePosition => lastUpdatePos;
 		private float lastUpdateAngle;
 		private NetworkSnapshotBuffer<YawSnapshotInfo> nsb;
 

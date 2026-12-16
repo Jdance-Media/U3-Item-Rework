@@ -206,6 +206,7 @@ namespace SDG.Unturned
 		private bool isPlayingStun;
 
 		private Vector3 lastUpdatedPos;
+		internal Vector3 lastUpdatedPosition => lastUpdatedPos;
 		private float lastUpdatedAngle;
 		private Vector3 interpPositionTarget;
 		private float interpYawTarget;
