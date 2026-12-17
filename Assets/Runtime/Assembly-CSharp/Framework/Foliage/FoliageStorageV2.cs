@@ -389,16 +389,18 @@ namespace SDG.Framework.Foliage
 					}
 					perAssetData.assetRef = assetRef;
 
+					ReadInstances(matrixCount);
 					for (int matrixIndex = 0; matrixIndex < matrixCount; matrixIndex++)
 					{
+						int instanceOffset = matrixIndex * INSTANCE_SIZE;
 						Matrix4x4 matrix = new Matrix4x4();
 						for (int elementIndex = 0; elementIndex < 16; elementIndex++)
 						{
-							matrix[elementIndex] = reader.ReadSingle();
+							matrix[elementIndex] = BitConverter.ToSingle(instanceBuffer, instanceOffset + (elementIndex * 4));
 						}
 						perAssetData.matrices.Add(matrix);
 
-						bool clearWhenBaked = reader.ReadBoolean();
+						bool clearWhenBaked = instanceBuffer[instanceOffset + 64] != 0;
 						perAssetData.clearWhenBaked.Add(clearWhenBaked);
 					}
 
@@ -477,15 +479,17 @@ namespace SDG.Framework.Foliage
 					FoliageInstanceList list = tile.getOrAddList(assetRef);
 
 					int matrixCount = reader.ReadInt32();
+					ReadInstances(matrixCount);
 					for (int matrixIndex = 0; matrixIndex < matrixCount; matrixIndex++)
 					{
+						int instanceOffset = matrixIndex * INSTANCE_SIZE;
 						Matrix4x4 matrix = new Matrix4x4();
 						for (int elementIndex = 0; elementIndex < 16; elementIndex++)
 						{
-							matrix[elementIndex] = reader.ReadSingle();
+							matrix[elementIndex] = BitConverter.ToSingle(instanceBuffer, instanceOffset + (elementIndex * 4));
 						}
 
-						bool clearWhenBaked = reader.ReadBoolean();
+						bool clearWhenBaked = instanceBuffer[instanceOffset + 64] != 0;
 
 						if (shouldAddInstances && !tile.isInstanceCut(matrix.GetPosition()))
 						{
@@ -578,6 +582,27 @@ namespace SDG.Framework.Foliage
 			}
 		}
 
+		private void ReadInstances(int matrixCount)
+		{
+			int byteCount = matrixCount * INSTANCE_SIZE;
+			if (instanceBuffer.Length < byteCount)
+			{
+				instanceBuffer = new byte[byteCount];
+			}
+
+			int offset = 0;
+			while (offset < byteCount)
+			{
+				int readCount = readerStream.Read(instanceBuffer, offset, byteCount - offset);
+				if (readCount < 1)
+				{
+					throw new EndOfStreamException();
+				}
+
+				offset += readCount;
+			}
+		}
+
 		private void CloseReader()
 		{
 			if (reader != null)
@@ -661,6 +686,9 @@ namespace SDG.Framework.Foliage
 		private const int FOLIAGE_FILE_VERSION_ADDED_ASSET_LIST_HEADER = 2;
 		private const int FOLIAGE_FILE_VERSION_NEWEST = FOLIAGE_FILE_VERSION_ADDED_ASSET_LIST_HEADER;
 		private byte[] GUID_BUFFER = new byte[16];
+
+		private const int INSTANCE_SIZE = 65;
+		private byte[] instanceBuffer = new byte[0];
 
 		private FileStream readerStream;
 		private BinaryReader reader;
