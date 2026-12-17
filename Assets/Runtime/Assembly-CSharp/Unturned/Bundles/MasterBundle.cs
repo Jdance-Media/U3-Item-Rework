@@ -114,6 +114,23 @@ namespace SDG.Unturned
 			return null;
 		}
 
+		internal void RequestAsync<T>(string name) where T : UnityEngine.Object
+		{
+			if (cfg.assetBundle == null)
+			{
+				return;
+			}
+
+			string[] extensions;
+			if (!typeExtensions.TryGetValue(typeof(T), out extensions))
+			{
+				return;
+			}
+
+			string assetPath = cfg.formatAssetPath(relativePath + '/' + name);
+			cfg.assetBundle.LoadAssetAsync<T>(assetPath + extensions[0]);
+		}
+
 		public override string WhereLoadLookedToString(string name)
 		{
 			if (cfg.assetBundle == null)

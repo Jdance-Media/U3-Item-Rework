@@ -114,6 +114,43 @@ namespace SDG.Unturned
 			return loadedModel;
 		}
 
+		private bool hasRequestedModel;
+
+		internal void RequestModelAsync()
+		{
+			if (hasRequestedModel || hasCalledLoadModel)
+			{
+				return;
+			}
+			hasRequestedModel = true;
+
+			IDeferredAsset<GameObject> model = legacyServerModel != null ? legacyServerModel : clientModel;
+			if (model is DeferredMasterAsset<GameObject> deferredModel && !deferredModel.hasLoaded)
+			{
+				deferredModel.masterBundle.RequestAsync<GameObject>(deferredModel.name);
+			}
+
+			if (skyboxGameObject is DeferredMasterAsset<GameObject> deferredSkybox && !deferredSkybox.hasLoaded)
+			{
+				deferredSkybox.masterBundle.RequestAsync<GameObject>(deferredSkybox.name);
+			}
+
+			if (navGameObject is DeferredMasterAsset<GameObject> deferredNav && !deferredNav.hasLoaded)
+			{
+				deferredNav.masterBundle.RequestAsync<GameObject>(deferredNav.name);
+			}
+
+			if (triggersGameObject is DeferredMasterAsset<GameObject> deferredTriggers && !deferredTriggers.hasLoaded)
+			{
+				deferredTriggers.masterBundle.RequestAsync<GameObject>(deferredTriggers.name);
+			}
+
+			if (slotsGameObject is DeferredMasterAsset<GameObject> deferredSlots && !deferredSlots.hasLoaded)
+			{
+				deferredSlots.masterBundle.RequestAsync<GameObject>(deferredSlots.name);
+			}
+		}
+
 		protected void validateModel(GameObject asset)
 		{
 			if (Mathf.Abs(asset.transform.localScale.x - 1.0f) > 0.01f || Mathf.Abs(asset.transform.localScale.y - 1.0f) > 0.01f || Mathf.Abs(asset.transform.localScale.z - 1.0f) > 0.01f)

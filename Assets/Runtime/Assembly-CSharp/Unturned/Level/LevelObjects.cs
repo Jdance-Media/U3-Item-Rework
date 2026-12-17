@@ -605,66 +605,51 @@ namespace SDG.Unturned
 
 		private static void InstantiatePendingModels(List<PendingLevelObject> pendingObjects, LevelBatching levelBatching)
 		{
-			Dictionary<GameObject, List<int>> indicesByPrefab = new Dictionary<GameObject, List<int>>();
+			Dictionary<ObjectAsset, List<int>> indicesByAsset = new Dictionary<ObjectAsset, List<int>>();
 			for (int index = 0; index < pendingObjects.Count; ++index)
 			{
-				GameObject modelPrefab = pendingObjects[index].levelObject.deferredModelPrefab;
-				if (modelPrefab == null)
-				{
-					continue;
-				}
-
-				if (!indicesByPrefab.TryGetValue(modelPrefab, out List<int> indices))
+				ObjectAsset asset = pendingObjects[index].levelObject.asset;
+				if (!indicesByAsset.TryGetValue(asset, out List<int> indices))
 				{
 					indices = new List<int>();
-					indicesByPrefab.Add(modelPrefab, indices);
+					indicesByAsset.Add(asset, indices);
 				}
 
 				indices.Add(index);
 			}
 
-			List<AsyncInstantiateOperation<GameObject>> operations = new List<AsyncInstantiateOperation<GameObject>>();
-			List<List<int>> operationIndices = new List<List<int>>();
-			foreach (KeyValuePair<GameObject, List<int>> pair in indicesByPrefab)
-			{
-				List<int> indices = pair.Value;
-				if (indices.Count < 2)
-				{
-					continue;
-				}
-
-				Vector3[] positions = new Vector3[indices.Count];
-				Quaternion[] rotations = new Quaternion[indices.Count];
-				for (int index = 0; index < indices.Count; ++index)
-				{
-					positions[index] = pendingObjects[indices[index]].point;
-					rotations[index] = pendingObjects[indices[index]].rotation;
-				}
-
-				operations.Add(Object.InstantiateAsync(pair.Key, indices.Count, positions, rotations));
-				operationIndices.Add(indices);
-			}
-
 			GameObject[] models = new GameObject[pendingObjects.Count];
-			for (int operationIndex = 0; operationIndex < operations.Count; ++operationIndex)
-			{
-				AsyncInstantiateOperation<GameObject> operation = operations[operationIndex];
-				operation.WaitForCompletion();
-
-				GameObject[] result = operation.Result;
-				List<int> indices = operationIndices[operationIndex];
-				for (int index = 0; index < indices.Count; ++index)
-				{
-					models[indices[index]] = result[index];
-				}
-			}
-
 			for (int index = 0; index < pendingObjects.Count; ++index)
 			{
 				PendingLevelObject pendingObject = pendingObjects[index];
 				LevelObject levelObject = pendingObject.levelObject;
-				levelObject.InstantiateModel(levelObject.deferredModelPrefab, models[index], pendingObject.point, pendingObject.rotation, pendingObject.scale, pendingObject.netId);
-				levelObject.deferredModelPrefab = null;
+				ObjectAsset asset = levelObject.asset;
+				GameObject modelPrefab = asset.GetOrLoadModel(Level.isEditor);
+
+				if (indicesByAsset.TryGetValue(asset, out List<int> assetIndices))
+				{
+					indicesByAsset.Remove(asset);
+					if (modelPrefab != null && assetIndices.Count > 1)
+					{
+						Vector3[] positions = new Vector3[assetIndices.Count];
+						Quaternion[] rotations = new Quaternion[assetIndices.Count];
+						for (int assetIndex = 0; assetIndex < assetIndices.Count; ++assetIndex)
+						{
+							positions[assetIndex] = pendingObjects[assetIndices[assetIndex]].point;
+							rotations[assetIndex] = pendingObjects[assetIndices[assetIndex]].rotation;
+						}
+
+						AsyncInstantiateOperation<GameObject> operation = Object.InstantiateAsync(modelPrefab, assetIndices.Count, positions, rotations);
+						operation.WaitForCompletion();
+						GameObject[] result = operation.Result;
+						for (int assetIndex = 0; assetIndex < assetIndices.Count; ++assetIndex)
+						{
+							models[assetIndices[assetIndex]] = result[assetIndex];
+						}
+					}
+				}
+
+				levelObject.InstantiateModel(modelPrefab, models[index], pendingObject.point, pendingObject.rotation, pendingObject.scale, pendingObject.netId);
 				levelBatching?.AddLevelObject(levelObject);
 			}
 		}

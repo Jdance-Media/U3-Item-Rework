@@ -690,19 +690,17 @@ namespace SDG.Unturned
 			areConditionsMet = true;
 			haveConditionsBeenChecked = false;
 
-			GameObject modelPrefab = asset.GetOrLoadModel(Level.isEditor);
-
 			if (shouldDeferModel)
 			{
-				deferredModelPrefab = modelPrefab;
+				asset.RequestModelAsync();
 				hasDeferredModel = true;
 				return;
 			}
 
+			GameObject modelPrefab = asset.GetOrLoadModel(Level.isEditor);
 			InstantiateModel(modelPrefab, null, newPoint, newRotation, newScale, netId);
 		}
 
-		internal GameObject deferredModelPrefab;
 		internal bool hasDeferredModel;
 
 		internal void InstantiateModel(GameObject modelPrefab, GameObject modelGameObject, Vector3 newPoint, Quaternion newRotation, Vector3 newScale, NetId netId)
