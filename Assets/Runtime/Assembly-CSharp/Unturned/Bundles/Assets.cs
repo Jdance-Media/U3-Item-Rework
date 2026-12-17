@@ -48,6 +48,7 @@ namespace SDG.Unturned
 		public const int UNITY_2020_LTS = 4;
 		public const int UNITY_2021_LTS = 5;
 
+		// Jdance 2026-12-16: This shouldn't be a const. See savedata versions in other files.
 		/// <summary>
 		/// 2022 LTS+
 		/// </summary>

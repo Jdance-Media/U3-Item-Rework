@@ -28,16 +28,43 @@ namespace SDG.Unturned
 		public bool hasMagazine => _hasMagazine;
 
 		protected Material _primarySkin;
-		public Material primarySkin => _primarySkin;
+		public Material primarySkin => deferredPrimarySkin != null ? deferredPrimarySkin.getOrLoad() : _primarySkin;
+		private IDeferredAsset<Material> deferredPrimarySkin;
 
 		protected Dictionary<ushort, Material> _secondarySkins;
-		public Dictionary<ushort, Material> secondarySkins => _secondarySkins;
+		[System.Obsolete("Marked for removal.")]
+		public Dictionary<ushort, Material> secondarySkins
+		{
+			get
+			{
+				if (deferredSecondarySkins != null)
+				{
+					foreach (KeyValuePair<ushort, IDeferredAsset<Material>> pair in deferredSecondarySkins)
+					{
+						Material secondarySkinMaterial = pair.Value.getOrLoad();
+						if (secondarySkinMaterial == null)
+						{
+							Assets.ReportError(this, $"missing \"Skin_Secondary_{pair.Key}\" Material");
+						}
+
+						_secondarySkins.Add(pair.Key, secondarySkinMaterial);
+					}
+
+					deferredSecondarySkins = null;
+				}
+
+				return _secondarySkins;
+			}
+		}
+		private Dictionary<ushort, IDeferredAsset<Material>> deferredSecondarySkins;
 
 		protected Material _attachmentSkin;
-		public Material attachmentSkin => _attachmentSkin;
+		public Material attachmentSkin => deferredAttachmentSkin != null ? deferredAttachmentSkin.getOrLoad() : _attachmentSkin;
+		private IDeferredAsset<Material> deferredAttachmentSkin;
 
 		protected Material _tertiarySkin;
-		public Material tertiarySkin => _tertiarySkin;
+		public Material tertiarySkin => deferredTertiarySkin != null ? deferredTertiarySkin.getOrLoad() : _tertiarySkin;
+		private IDeferredAsset<Material> deferredTertiarySkin;
 
 		/// <summary>
 		/// Used by dawn and dusk skins which pull per-level lighting colors.
@@ -155,28 +182,25 @@ namespace SDG.Unturned
 
 			if (!Dedicator.IsDedicatedServer)
 			{
-				_primarySkin = loadRequiredAsset<Material>(p.bundle, "Skin_Primary");
+				p.bundle.loadDeferred("Skin_Primary", out deferredPrimarySkin, OnPrimarySkinLoaded);
 
 				_secondarySkins = new Dictionary<ushort, Material>();
+				deferredSecondarySkins = new Dictionary<ushort, IDeferredAsset<Material>>();
 				ushort secondarySkinCount = p.data.ParseUInt16("Secondary_Skins");
 				for (ushort secondarySkinIndex = 0; secondarySkinIndex < secondarySkinCount; secondarySkinIndex++)
 				{
 					ushort secondarySkin = p.data.ParseUInt16("Secondary_" + secondarySkinIndex);
 
-					if (!secondarySkins.ContainsKey(secondarySkin))
+					if (!deferredSecondarySkins.ContainsKey(secondarySkin))
 					{
-						Material secondarySkinMaterial = loadRequiredAsset<Material>(p.bundle, "Skin_Secondary_" + secondarySkin);
-						secondarySkins.Add(secondarySkin, secondarySkinMaterial);
+						IDeferredAsset<Material> deferredSecondarySkin;
+						p.bundle.loadDeferred("Skin_Secondary_" + secondarySkin, out deferredSecondarySkin);
+						deferredSecondarySkins.Add(secondarySkin, deferredSecondarySkin);
 					}
 				}
 
-				_attachmentSkin = p.bundle.load<Material>("Skin_Attachment");
-				_tertiarySkin = p.bundle.load<Material>("Skin_Tertiary");
-
-				if (attachmentSkin != null && tertiarySkin == null)
-				{
-					Assets.ReportError(this, "has Skin_Attachment material without a Skin_Tertiary material");
-				}
+				p.bundle.loadDeferred("Skin_Tertiary", out deferredTertiarySkin, OnTertiarySkinLoaded);
+				p.bundle.loadDeferred("Skin_Attachment", out deferredAttachmentSkin, OnAttachmentSkinLoaded);
 
 				ushort overrideMeshesCount = p.data.ParseUInt16("Override_Meshes");
 				overrideMeshes = new List<Mesh>(overrideMeshesCount);
@@ -254,6 +278,29 @@ namespace SDG.Unturned
 						overrideAnimations = tempAnimations.ToArray();
 					}
 				}
+			}
+		}
+
+		private void OnPrimarySkinLoaded(Material asset)
+		{
+			_primarySkin = asset;
+			if (asset == null)
+			{
+				Assets.ReportError(this, "missing \"Skin_Primary\" Material");
+			}
+		}
+
+		private void OnTertiarySkinLoaded(Material asset)
+		{
+			_tertiarySkin = asset;
+		}
+
+		private void OnAttachmentSkinLoaded(Material asset)
+		{
+			_attachmentSkin = asset;
+			if (asset != null && tertiarySkin == null)
+			{
+				Assets.ReportError(this, "has Skin_Attachment material without a Skin_Tertiary material");
 			}
 		}
 	}
