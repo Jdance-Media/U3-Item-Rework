@@ -4,7 +4,7 @@
 
 This is a modified version of Unturned based upon the [U3-SDK](https://github.com/SmartlyDressedGames/U3-SDK) by Smartly Dressed Games (SDG). This project is not affiliated with Smartly Dressed Games or Unturned and we acknowledge that Unturned® is a registered trademark or trademark of Smartly Dressed Games Ltd. in the United States, Canada, and other countries.
 
-U3 Item Rework (U3I) is a working concept of deprecating the vanilla behaviour of identifying items by a 16-bit legacy ID. These identifiers required mod developers them pick them by hand, causing unintentional conflicts between assets. Alongside that, U3I has replaced the item state system that relied raw byte arrays, instead opting for more elegant typed classes.
+U3 Item Rework (U3I) is a working concept of deprecating the vanilla behaviour of identifying items by a 16-bit legacy ID. These identifiers required mod developers to pick them by hand, causing unintentional conflicts between assets. Alongside that, U3I has replaced the item state system that relied raw byte arrays, instead opting for more elegant typed classes.
 
 ## Key Features & Differences
 
