@@ -188,10 +188,28 @@ namespace SDG.Unturned
 		{
 			PooledTransportConnectionList list = TransportConnectionListPool.Get();
 			float sqrRadius = radius * radius;
+			bool canUseRegions = Regions.tryGetCoordinate(position, out byte region_x, out byte region_y);
+			int regionDistance = (int) (Mathf.Abs(radius) / Regions.REGION_SIZE) + 2;
 			foreach (SteamPlayer potentialRecipient in Provider.clients)
 			{
-				if (potentialRecipient == owner ||
-					(potentialRecipient.player != null && (potentialRecipient.player.transform.position - position).sqrMagnitude < sqrRadius))
+				if (potentialRecipient == owner)
+				{
+					list.Add(potentialRecipient.transportConnection);
+					continue;
+				}
+
+				if (potentialRecipient.player == null)
+				{
+					continue;
+				}
+
+				PlayerMovement movement = potentialRecipient.player.movement;
+				if (canUseRegions && movement.region_x != 255 && (Mathf.Abs(movement.region_x - region_x) > regionDistance || Mathf.Abs(movement.region_y - region_y) > regionDistance))
+				{
+					continue;
+				}
+
+				if ((potentialRecipient.player.transform.position - position).sqrMagnitude < sqrRadius)
 				{
 					list.Add(potentialRecipient.transportConnection);
 				}

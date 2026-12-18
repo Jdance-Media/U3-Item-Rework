@@ -1558,11 +1558,14 @@ namespace SDG.Unturned
 					if (!player.life.isAggressor)
 					{
 						float bulletRange = meleeRange + Provider.modeConfigData.Players.Ray_Aggressor_Distance;
+						int regionDistance = (int) (bulletRange / Regions.REGION_SIZE) + 2;
 						bulletRange *= bulletRange;
 						float rayAggressor = Provider.modeConfigData.Players.Ray_Aggressor_Distance;
 						rayAggressor *= rayAggressor;
 
+						Vector3 aimPosition = player.look.aim.position;
 						Vector3 bulletNorm = player.look.aim.forward;
+						bool canUseRegions = Regions.tryGetCoordinate(aimPosition, out byte region_x, out byte region_y);
 
 						for (int enemyIndex = 0; enemyIndex < Provider.clients.Count; enemyIndex++)
 						{
@@ -1578,12 +1581,19 @@ namespace SDG.Unturned
 								continue;
 							}
 
-							Vector3 enemyOffset = enemy.look.aim.position - player.look.aim.position;
+							PlayerMovement enemyMovement = enemy.movement;
+							if (canUseRegions && enemyMovement.region_x != 255 && (Mathf.Abs(enemyMovement.region_x - region_x) > regionDistance || Mathf.Abs(enemyMovement.region_y - region_y) > regionDistance))
+							{
+								continue;
+							}
+
+							Vector3 enemyOffset = enemy.look.aim.position - aimPosition;
 							Vector3 bulletProj = Vector3.Project(enemyOffset, bulletNorm);
 
 							if (bulletProj.sqrMagnitude < bulletRange && (bulletProj - enemyOffset).sqrMagnitude < rayAggressor) // shot within 4 meters of enemy
 							{
 								player.life.markAggressive(false);
+								break;
 							}
 						}
 					}
@@ -2193,11 +2203,14 @@ namespace SDG.Unturned
 						if (!player.life.isAggressor)
 						{
 							float bulletRange = equippedGunAsset.range + Provider.modeConfigData.Players.Ray_Aggressor_Distance;
+							int regionDistance = (int) (bulletRange / Regions.REGION_SIZE) + 2;
 							bulletRange *= bulletRange;
 							float rayAggressor = Provider.modeConfigData.Players.Ray_Aggressor_Distance;
 							rayAggressor *= rayAggressor;
 
-							Vector3 bulletNorm = (bullet.position - player.look.aim.position).normalized;
+							Vector3 aimPosition = player.look.aim.position;
+							Vector3 bulletNorm = (bullet.position - aimPosition).normalized;
+							bool canUseRegions = Regions.tryGetCoordinate(aimPosition, out byte region_x, out byte region_y);
 
 							for (int enemyIndex = 0; enemyIndex < Provider.clients.Count; enemyIndex++)
 							{
@@ -2213,12 +2226,19 @@ namespace SDG.Unturned
 									continue;
 								}
 
-								Vector3 enemyOffset = enemy.look.aim.position - player.look.aim.position;
+								PlayerMovement enemyMovement = enemy.movement;
+								if (canUseRegions && enemyMovement.region_x != 255 && (Mathf.Abs(enemyMovement.region_x - region_x) > regionDistance || Mathf.Abs(enemyMovement.region_y - region_y) > regionDistance))
+								{
+									continue;
+								}
+
+								Vector3 enemyOffset = enemy.look.aim.position - aimPosition;
 								Vector3 bulletProj = Vector3.Project(enemyOffset, bulletNorm);
 
 								if (bulletProj.sqrMagnitude < bulletRange && (bulletProj - enemyOffset).sqrMagnitude < rayAggressor) // shot within 4 meters of enemy
 								{
 									player.life.markAggressive(false);
+									break;
 								}
 							}
 						}
