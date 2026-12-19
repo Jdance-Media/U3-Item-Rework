@@ -34,24 +34,28 @@ namespace SDG.Unturned
 
 			HighlighterTool.help(placementPreviewTransform, false);
 
-			if (placementPreviewTransform.Find("Clip") != null)
+			Transform clipTransform = placementPreviewTransform.Find("Clip");
+			if (clipTransform != null)
 			{
-				Object.Destroy(placementPreviewTransform.Find("Clip").gameObject);
+				Object.Destroy(clipTransform.gameObject);
 			}
 
-			if (placementPreviewTransform.Find("Nav") != null)
+			Transform navTransform = placementPreviewTransform.Find("Nav");
+			if (navTransform != null)
 			{
-				Object.Destroy(placementPreviewTransform.Find("Nav").gameObject);
+				Object.Destroy(navTransform.gameObject);
 			}
 
-			if (placementPreviewTransform.Find("Cutter") != null)
+			Transform cutterTransform = placementPreviewTransform.Find("Cutter");
+			if (cutterTransform != null)
 			{
-				Object.Destroy(placementPreviewTransform.Find("Cutter").gameObject);
+				Object.Destroy(cutterTransform.gameObject);
 			}
 
-			if (placementPreviewTransform.Find("Block") != null)
+			Transform blockTransform = placementPreviewTransform.Find("Block");
+			if (blockTransform != null)
 			{
-				Object.Destroy(placementPreviewTransform.Find("Block").gameObject);
+				Object.Destroy(blockTransform.gameObject);
 			}
 
 			return placementPreviewTransform;
