@@ -193,7 +193,8 @@ namespace SDG.Unturned
 				{
 					Transform root = transform.Find("Root");
 					Transform skeleton = root.Find("Skeleton");
-					skull = skeleton.Find("Spine").Find("Skull");
+					Transform spine = skeleton.Find("Spine");
+					skull = spine.Find("Skull");
 
 					anim = root.GetComponent<Animation>();
 					humanAnim = root.GetComponent<HumanAnimator>();
@@ -206,16 +207,19 @@ namespace SDG.Unturned
 					ItemAsset equippedAsset = null;
 					Transform equippedModelTransform = null;
 
-					Transform primaryMeleeSlot = skeleton.Find("Spine").Find("Primary_Melee");
-					Transform primaryLargeGunSlot = skeleton.Find("Spine").Find("Primary_Large_Gun");
-					Transform primarySmallGunSlot = skeleton.Find("Spine").Find("Primary_Small_Gun");
-					Transform secondaryMeleeSlot = skeleton.Find("Right_Hip").Find("Right_Leg").Find("Secondary_Melee");
-					Transform secondaryGunSlot = skeleton.Find("Right_Hip").Find("Right_Leg").Find("Secondary_Gun");
-					Transform spine = skeleton.Find("Spine");
+					Transform primaryMeleeSlot = spine.Find("Primary_Melee");
+					Transform primaryLargeGunSlot = spine.Find("Primary_Large_Gun");
+					Transform primarySmallGunSlot = spine.Find("Primary_Small_Gun");
+					Transform rightHip = skeleton.Find("Right_Hip");
+					Transform leftHip = skeleton.Find("Left_Hip");
+					Transform secondaryMeleeSlot = rightHip.Find("Right_Leg").Find("Secondary_Melee");
+					Transform secondaryGunSlot = rightHip.Find("Right_Leg").Find("Secondary_Gun");
 					Transform spineHook = spine.Find("Spine_Hook");
 					Debug.Assert(spineHook != null, $"Missing Spine_Hook transform under {spine.GetSceneHierarchyPath()}", gameObject);
-					Transform leftHook = spine.Find("Left_Shoulder").Find("Left_Arm").Find("Left_Hand").Find("Left_Hook");
-					Transform rightHook = spine.Find("Right_Shoulder").Find("Right_Arm").Find("Right_Hand").Find("Right_Hook");
+					Transform leftShoulder = spine.Find("Left_Shoulder");
+					Transform rightShoulder = spine.Find("Right_Shoulder");
+					Transform leftHook = leftShoulder.Find("Left_Arm").Find("Left_Hand").Find("Left_Hook");
+					Transform rightHook = rightShoulder.Find("Right_Arm").Find("Right_Hand").Find("Right_Hook");
 
 					clothes = root.GetComponent<HumanClothes>();
 					clothes.canWearPro = true;
@@ -465,8 +469,6 @@ namespace SDG.Unturned
 
 					if (equippedAsset != null && equippedAsset.animations != null)
 					{
-						Transform leftShoulder = skeleton.Find("Spine").Find("Left_Shoulder");
-						Transform rightShoulder = skeleton.Find("Spine").Find("Right_Shoulder");
 
 						for (int index = 0; index < equippedAsset.animations.Length; index++)
 						{
@@ -502,10 +504,10 @@ namespace SDG.Unturned
 						}
 					}
 
-					anim["Idle_Kick_Left"].AddMixingTransform(skeleton.Find("Left_Hip"), true);
+					anim["Idle_Kick_Left"].AddMixingTransform(leftHip, true);
 					anim["Idle_Kick_Left"].layer = 2;
 
-					anim["Idle_Kick_Right"].AddMixingTransform(skeleton.Find("Right_Hip"), true);
+					anim["Idle_Kick_Right"].AddMixingTransform(rightHip, true);
 					anim["Idle_Kick_Right"].layer = 2;
 
 					updateAnimation();
