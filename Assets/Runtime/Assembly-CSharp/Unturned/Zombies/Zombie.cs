@@ -3285,18 +3285,20 @@ namespace SDG.Unturned
 			{
 				animator = transform.Find("Character").GetComponent<Animation>();
 				skeleton = animator.transform.Find("Skeleton");
-				rightHook = skeleton.Find("Spine").Find("Right_Shoulder").Find("Right_Arm").Find("Right_Hand").Find("Right_Hook");
+				Transform spine = skeleton.Find("Spine");
+				Transform skull = spine.Find("Skull");
+				rightHook = spine.Find("Right_Shoulder").Find("Right_Arm").Find("Right_Hand").Find("Right_Hook");
 				renderer_0 = animator.transform.Find("Model_0").GetComponent<SkinnedMeshRenderer>();
 				renderer_1 = animator.transform.Find("Model_1").GetComponent<SkinnedMeshRenderer>();
-				eyes = skeleton.Find("Spine").Find("Skull").Find("Eyes");
-				radiation = skeleton.Find("Spine").Find("Radiation");
-				burner = skeleton.Find("Spine").Find("Burner");
-				acid = skeleton.Find("Spine").Find("Skull").Find("Acid");
-				acidNuclear = skeleton.Find("Spine").Find("Skull").Find("Acid_Nuclear");
-				electric = skeleton.Find("Spine").Find("Electric");
+				eyes = skull.Find("Eyes");
+				radiation = spine.Find("Radiation");
+				burner = spine.Find("Burner");
+				acid = skull.Find("Acid");
+				acidNuclear = skull.Find("Acid_Nuclear");
+				electric = spine.Find("Electric");
 				sparkSystem = rightHook.Find("Spark").GetComponent<ParticleSystem>();
-				fireSystem = skeleton.Find("Spine").Find("Skull").Find("Fire").GetComponent<ParticleSystem>();
-				fireAudio = skeleton.Find("Spine").Find("Skull").Find("Fire").GetComponent<AudioSource>();
+				fireSystem = skull.Find("Fire").GetComponent<ParticleSystem>();
+				fireAudio = skull.Find("Fire").GetComponent<AudioSource>();
 
 				boulderTime = animator["Boulder_0"].clip.length;
 				spitTime = animator["Acid_0"].clip.length;

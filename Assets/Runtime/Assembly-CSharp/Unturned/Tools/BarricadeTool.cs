@@ -265,7 +265,8 @@ namespace SDG.Unturned
 
 					if (asset.build == EBuild.DOOR || asset.build == EBuild.GATE || asset.build == EBuild.SHUTTER || asset.build == EBuild.HATCH)
 					{
-						Transform hinge = barricade.Find("Skeleton").Find("Hinge");
+						Transform skeleton = barricade.Find("Skeleton");
+						Transform hinge = skeleton.Find("Hinge");
 						if (hinge != null)
 						{
 							Interactable2SalvageBarricade salv = hinge.gameObject.AddComponent<Interactable2SalvageBarricade>();
@@ -276,7 +277,7 @@ namespace SDG.Unturned
 							salv.salvageDurationMultiplier = asset.salvageDurationMultiplier;
 						}
 
-						Transform hingeLeft = barricade.Find("Skeleton").Find("Left_Hinge");
+						Transform hingeLeft = skeleton.Find("Left_Hinge");
 						if (hingeLeft != null)
 						{
 							Interactable2SalvageBarricade salv = hingeLeft.gameObject.AddComponent<Interactable2SalvageBarricade>();
@@ -287,7 +288,7 @@ namespace SDG.Unturned
 							salv.salvageDurationMultiplier = asset.salvageDurationMultiplier;
 						}
 
-						Transform hingeRight = barricade.Find("Skeleton").Find("Right_Hinge");
+						Transform hingeRight = skeleton.Find("Right_Hinge");
 						if (hingeRight != null)
 						{
 							Interactable2SalvageBarricade salv = hingeRight.gameObject.AddComponent<Interactable2SalvageBarricade>();

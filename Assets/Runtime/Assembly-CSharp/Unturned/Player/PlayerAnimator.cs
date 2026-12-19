@@ -1639,10 +1639,11 @@ namespace SDG.Unturned
 
 					_thirdSkeleton = thirdAnimator.transform.Find("Skeleton");
 
-					thirdSkeleton.Find("Spine").GetComponent<Collider>().enabled = false;
-					thirdSkeleton.Find("Spine").Find("Skull").GetComponent<Collider>().enabled = false;
-					thirdSkeleton.Find("Spine").Find("Left_Shoulder").Find("Left_Arm").GetComponent<Collider>().enabled = false;
-					thirdSkeleton.Find("Spine").Find("Right_Shoulder").Find("Right_Arm").GetComponent<Collider>().enabled = false;
+					Transform spine = thirdSkeleton.Find("Spine");
+					spine.GetComponent<Collider>().enabled = false;
+					spine.Find("Skull").GetComponent<Collider>().enabled = false;
+					spine.Find("Left_Shoulder").Find("Left_Arm").GetComponent<Collider>().enabled = false;
+					spine.Find("Right_Shoulder").Find("Right_Arm").GetComponent<Collider>().enabled = false;
 					thirdSkeleton.Find("Left_Hip").Find("Left_Leg").GetComponent<Collider>().enabled = false;
 					thirdSkeleton.Find("Right_Hip").Find("Right_Leg").GetComponent<Collider>().enabled = false;
 				}

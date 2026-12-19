@@ -1978,7 +1978,8 @@ namespace SDG.Unturned
 
 					if (asset.build == EBuild.DOOR || asset.build == EBuild.GATE || asset.build == EBuild.SHUTTER || asset.build == EBuild.HATCH)
 					{
-						Transform hinge = barricade.Find("Skeleton").Find("Hinge");
+						Transform skeleton = barricade.Find("Skeleton");
+						Transform hinge = skeleton.Find("Hinge");
 						if (hinge != null)
 						{
 							Interactable2SalvageBarricade salv = hinge.GetOrAddComponent<Interactable2SalvageBarricade>();
@@ -1990,7 +1991,7 @@ namespace SDG.Unturned
 							salv.shouldBypassPickupOwnership = asset.shouldBypassPickupOwnership;
 						}
 
-						Transform hingeLeft = barricade.Find("Skeleton").Find("Left_Hinge");
+						Transform hingeLeft = skeleton.Find("Left_Hinge");
 						if (hingeLeft != null)
 						{
 							Interactable2SalvageBarricade salv = hingeLeft.GetOrAddComponent<Interactable2SalvageBarricade>();
@@ -2002,7 +2003,7 @@ namespace SDG.Unturned
 							salv.shouldBypassPickupOwnership = asset.shouldBypassPickupOwnership;
 						}
 
-						Transform hingeRight = barricade.Find("Skeleton").Find("Right_Hinge");
+						Transform hingeRight = skeleton.Find("Right_Hinge");
 						if (hingeRight != null)
 						{
 							Interactable2SalvageBarricade salv = hingeRight.GetOrAddComponent<Interactable2SalvageBarricade>();

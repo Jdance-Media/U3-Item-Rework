@@ -3360,20 +3360,25 @@ namespace SDG.Unturned
 
 			if (player.third != null)
 			{
-				_thirdPrimaryMeleeSlot = player.animator.thirdSkeleton.Find("Spine").Find("Primary_Melee");
-				_thirdPrimaryLargeGunSlot = player.animator.thirdSkeleton.Find("Spine").Find("Primary_Large_Gun");
-				_thirdPrimarySmallGunSlot = player.animator.thirdSkeleton.Find("Spine").Find("Primary_Small_Gun");
-				_thirdSecondaryMeleeSlot = player.animator.thirdSkeleton.Find("Right_Hip").Find("Right_Leg").Find("Secondary_Melee");
-				_thirdSecondaryGunSlot = player.animator.thirdSkeleton.Find("Right_Hip").Find("Right_Leg").Find("Secondary_Gun");
+				Transform spine = player.animator.thirdSkeleton.Find("Spine");
+				_thirdPrimaryMeleeSlot = spine.Find("Primary_Melee");
+				_thirdPrimaryLargeGunSlot = spine.Find("Primary_Large_Gun");
+				_thirdPrimarySmallGunSlot = spine.Find("Primary_Small_Gun");
+				Transform rightHip = player.animator.thirdSkeleton.Find("Right_Hip");
+				_thirdSecondaryMeleeSlot = rightHip.Find("Right_Leg").Find("Secondary_Melee");
+				_thirdSecondaryGunSlot = rightHip.Find("Right_Leg").Find("Secondary_Gun");
 			}
 
 			if (channel.IsLocalPlayer)
 			{
-				_characterPrimaryMeleeSlot = player.character.Find("Skeleton").Find("Spine").Find("Primary_Melee");
-				_characterPrimaryLargeGunSlot = player.character.Find("Skeleton").Find("Spine").Find("Primary_Large_Gun");
-				_characterPrimarySmallGunSlot = player.character.Find("Skeleton").Find("Spine").Find("Primary_Small_Gun");
-				_characterSecondaryMeleeSlot = player.character.Find("Skeleton").Find("Right_Hip").Find("Right_Leg").Find("Secondary_Melee");
-				_characterSecondaryGunSlot = player.character.Find("Skeleton").Find("Right_Hip").Find("Right_Leg").Find("Secondary_Gun");
+				Transform skeleton = player.character.Find("Skeleton");
+				Transform spine = skeleton.Find("Spine");
+				_characterPrimaryMeleeSlot = spine.Find("Primary_Melee");
+				_characterPrimaryLargeGunSlot = spine.Find("Primary_Large_Gun");
+				_characterPrimarySmallGunSlot = spine.Find("Primary_Small_Gun");
+				Transform rightHip = skeleton.Find("Right_Hip");
+				_characterSecondaryMeleeSlot = rightHip.Find("Right_Leg").Find("Secondary_Melee");
+				_characterSecondaryGunSlot = rightHip.Find("Right_Leg").Find("Secondary_Gun");
 			}
 
 			if (player.first != null)

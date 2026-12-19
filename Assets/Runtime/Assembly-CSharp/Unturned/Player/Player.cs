@@ -1581,7 +1581,8 @@ namespace SDG.Unturned
 				third.gameObject.SetActive(true);
 			}
 
-			thirdSpot = third.Find("Skeleton").Find("Spine").Find("Skull").Find("Spot");
+			// Technically faster to use path instead.
+			thirdSpot = third.Find("Skeleton/Spine/Skull/Spot");
 		}
 
 		internal void AssignNetIdBlock(NetId baseId)

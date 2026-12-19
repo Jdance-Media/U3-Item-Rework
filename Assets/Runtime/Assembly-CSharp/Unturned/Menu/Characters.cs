@@ -905,11 +905,14 @@ namespace SDG.Unturned
 			clothes.isView = true;
 			clothes.ShouldHairOverridesUseFallbackColor = !Provider.isPro;
 			slots = new Transform[PlayerInventory.SLOTS];
-			primaryMeleeSlot = character.Find("Skeleton").Find("Spine").Find("Primary_Melee");
-			primaryLargeGunSlot = character.Find("Skeleton").Find("Spine").Find("Primary_Large_Gun");
-			primarySmallGunSlot = character.Find("Skeleton").Find("Spine").Find("Primary_Small_Gun");
-			secondaryMeleeSlot = character.Find("Skeleton").Find("Right_Hip").Find("Right_Leg").Find("Secondary_Melee");
-			secondaryGunSlot = character.Find("Skeleton").Find("Right_Hip").Find("Right_Leg").Find("Secondary_Gun");
+			Transform skeleton = character.Find("Skeleton");
+			Transform spine = skeleton.Find("Spine");
+			primaryMeleeSlot = spine.Find("Primary_Melee");
+			primaryLargeGunSlot = spine.Find("Primary_Large_Gun");
+			primarySmallGunSlot = spine.Find("Primary_Small_Gun");
+			Transform rightHip = skeleton.Find("Right_Hip");
+			secondaryMeleeSlot = rightHip.Find("Right_Leg").Find("Secondary_Melee");
+			secondaryGunSlot = rightHip.Find("Right_Leg").Find("Secondary_Gun");
 
 			MenuOverridableObjects.OnMenuOverridesApplied += ResetCharacterYaw;
 			ResetCharacterYaw(null);

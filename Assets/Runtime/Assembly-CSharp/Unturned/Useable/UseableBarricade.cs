@@ -1805,32 +1805,37 @@ namespace SDG.Unturned
 				}
 				else
 				{
-					if (help.Find("Clip") != null)
+					Transform clipTransform = help.Find("Clip");
+					if (clipTransform != null)
 					{
-						Destroy(help.Find("Clip").gameObject);
+						Destroy(clipTransform.gameObject);
 					}
 
-					if (help.Find("Nav") != null)
+					Transform navTransform = help.Find("Nav");
+					if (navTransform != null)
 					{
-						Destroy(help.Find("Nav").gameObject);
+						Destroy(navTransform.gameObject);
 					}
 
-					if (help.Find("Ladder") != null)
+					Transform ladderTransform = help.Find("Ladder");
+					if (ladderTransform != null)
 					{
-						Destroy(help.Find("Ladder").gameObject);
+						Destroy(ladderTransform.gameObject);
 					}
 
-					if (help.Find("Block") != null)
+					Transform blockTransform = help.Find("Block");
+					if (blockTransform != null)
 					{
-						Destroy(help.Find("Block").gameObject);
+						Destroy(blockTransform.gameObject);
 					}
 				}
 
 				for (int step = 0; step < 2; step++)
 				{
-					if (help.Find("Climb") != null)
+					Transform climbTransform = help.Find("Climb");
+					if (climbTransform != null)
 					{
-						Destroy(help.Find("Climb").gameObject);
+						Destroy(climbTransform.gameObject);
 					}
 					else
 					{
