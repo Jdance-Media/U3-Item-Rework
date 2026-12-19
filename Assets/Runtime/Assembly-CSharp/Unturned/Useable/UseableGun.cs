@@ -218,6 +218,7 @@ namespace SDG.Unturned
 		private ParticleSystem thirdShellEmitter;
 		private ParticleSystemRenderer thirdShellRenderer;
 		private ParticleSystem thirdMuzzleEmitter;
+		private bool isMuzzleLightEnabled;
 
 		private float minigunSpeed;
 		private float minigunDistance;
@@ -557,6 +558,8 @@ namespace SDG.Unturned
 						light.enabled = true;
 					}
 				}
+
+				isMuzzleLightEnabled = true;
 			}
 
 			bool isMagazineProjectile = false;
@@ -833,6 +836,8 @@ namespace SDG.Unturned
 
 					thirdMuzzleEmitter.GetComponent<Light>().enabled = true;
 				}
+
+				isMuzzleLightEnabled = true;
 			}
 
 			if (!channel.IsLocalPlayer)
@@ -3960,8 +3965,9 @@ namespace SDG.Unturned
 				return;
 			}
 
-			if (Time.realtimeSinceStartup - lastShot > 0.05)
+			if (isMuzzleLightEnabled && Time.realtimeSinceStartup - lastShot > 0.05)
 			{
+				isMuzzleLightEnabled = false;
 				if (firstMuzzleEmitter != null)
 				{
 					Light light = firstMuzzleEmitter.GetComponent<Light>();
