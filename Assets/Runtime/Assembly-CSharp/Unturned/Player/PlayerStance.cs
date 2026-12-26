@@ -575,20 +575,25 @@ namespace SDG.Unturned
 			// If revising ladder climbing rules please adjust InteractableLadder accordingly!
 			if (stance == EPlayerStance.CLIMB || (canCurrentStanceTransitionToClimbing && isAllowedToStartClimbing))
 			{
-				Ray ray = new Ray(transform.position + (Vector3.up * 0.5f), transform.forward);
+				Transform selfTransform = transform;
+				selfTransform.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
+				Ray ray = new Ray(position + (Vector3.up * 0.5f), rotation * Vector3.forward);
 				Physics.Raycast(ray, out ladder, 0.75f, RayMasks.LADDER_INTERACT);
 #if DRAW_LADDER_GIZMOS
 				RuntimeGizmos.Get().Raycast(ray, 0.75f, ladder, Color.green, Color.red, lifespan: PlayerInput.RATE);
 #endif // DRAW_LADDER_GIZMOS
-				if (ladder.collider != null && ladder.collider.transform.CompareTag("Ladder") && Mathf.Abs(Vector3.Dot(ladder.normal, ladder.collider.transform.up)) > 0.9f)
+				Collider ladderCollider = ladder.collider;
+				Transform ladderTransform = ladderCollider != null ? ladderCollider.transform : null;
+				if (ladderTransform != null && ladderTransform.CompareTag("Ladder") && Mathf.Abs(Vector3.Dot(ladder.normal, ladderTransform.up)) > 0.9f)
 				{
 					if (stance != EPlayerStance.CLIMB)
 					{
-						Vector3 climbPoint = new Vector3(ladder.collider.transform.position.x, ladder.point.y - 0.5f, ladder.collider.transform.position.z) + (ladder.normal * 0.5f);
+						Vector3 ladderPosition = ladderTransform.position;
+						Vector3 climbPoint = new Vector3(ladderPosition.x, ladder.point.y - 0.5f, ladderPosition.z) + (ladder.normal * 0.5f);
 
-						Vector3 capsulePoint0 = transform.position + new Vector3(0.0f, PlayerStance.RADIUS, 0.0f);
-						Vector3 capsulePoint1 = transform.position + new Vector3(0.0f, PlayerMovement.HEIGHT_STAND - PlayerStance.RADIUS, 0.0f);
-						Vector3 capsuleCastOffset = (climbPoint - transform.position);
+						Vector3 capsulePoint0 = position + new Vector3(0.0f, PlayerStance.RADIUS, 0.0f);
+						Vector3 capsulePoint1 = position + new Vector3(0.0f, PlayerMovement.HEIGHT_STAND - PlayerStance.RADIUS, 0.0f);
+						Vector3 capsuleCastOffset = (climbPoint - position);
 						Vector3 capsuleCastDirection = capsuleCastOffset.normalized;
 						float capsuleCastDistance = capsuleCastOffset.magnitude;
 						if (!Physics.CapsuleCast(capsulePoint0, capsulePoint1, RADIUS, capsuleCastDirection, capsuleCastDistance, RayMasks.BLOCK_LADDER, QueryTriggerInteraction.Ignore))
@@ -600,7 +605,7 @@ namespace SDG.Unturned
 							Vector3 destCapsulePoint1 = climbPoint + new Vector3(0, PlayerMovement.HEIGHT_STAND - RADIUS, 0);
 							if (!Physics.CheckCapsule(destCapsulePoint0, destCapsulePoint1, RADIUS, RayMasks.BLOCK_LADDER, QueryTriggerInteraction.Ignore))
 							{
-								transform.position = climbPoint;
+								selfTransform.position = climbPoint;
 
 								checkStance(EPlayerStance.CLIMB);
 							}

@@ -603,7 +603,12 @@ namespace SDG.Unturned
 					// Nelson 2024-07-30: Initially this used the collider's down vector, but as far as I can tell a
 					// limitation of the physics engine is that all wheels share the same down vector. This came up
 					// for the bicycle and dirtbike which have angled front axles.
-					Vector3 colliderWorldDownward = -vehicle.transform.up;
+					if (!vehicle.hasWheelDownward)
+					{
+						vehicle.wheelDownward = -vehicle.transform.up;
+						vehicle.hasWheelDownward = true;
+					}
+					Vector3 colliderWorldDownward = vehicle.wheelDownward;
 					Vector3 hitWorldPosition = mostRecentGroundHit.point;
 					float hitDistanceAlongSuspension = Vector3.Dot(hitWorldPosition - colliderWorldCenter, colliderWorldDownward);
 					distanceAlongSuspension = hitDistanceAlongSuspension - colliderRadius;
@@ -663,7 +668,12 @@ namespace SDG.Unturned
 				// Nelson 2024-07-30: Initially this used the collider's down vector, but as far as I can tell a
 				// limitation of the physics engine is that all wheels share the same down vector. This came up
 				// for the bicycle and dirtbike which have angled front axles.
-				Vector3 colliderWorldDownward = -vehicle.transform.up;
+				if (!vehicle.hasWheelDownward)
+				{
+					vehicle.wheelDownward = -vehicle.transform.up;
+					vehicle.hasWheelDownward = true;
+				}
+				Vector3 colliderWorldDownward = vehicle.wheelDownward;
 
 				Vector3 visualWorldDownward = -colliderTransform.up;
 

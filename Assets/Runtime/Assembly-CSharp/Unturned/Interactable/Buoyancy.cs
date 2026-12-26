@@ -21,9 +21,14 @@ namespace SDG.Unturned
 
 		private void FixedUpdate()
 		{
+			Matrix4x4 localToWorld = transform.localToWorldMatrix;
+			bool hasTime = false;
+			float time = 0.0f;
+			bool hasMass = false;
+			float mass = 0.0f;
 			foreach (Vector3 localPoint in voxels)
 			{
-				Vector3 worldPoint = transform.TransformPoint(localPoint);
+				Vector3 worldPoint = localToWorld.MultiplyPoint3x4(localPoint);
 
 				bool isUnderwater;
 				float surfaceElevation;
@@ -41,14 +46,26 @@ namespace SDG.Unturned
 				{
 					if (!Dedicator.IsDedicatedServer)
 					{
+						if (!hasTime)
+						{
+							time = Time.time;
+							hasTime = true;
+						}
+
 						// Locally predict some waves, but don't do it on the server to save bandwidth.
-						surfaceElevation += Mathf.Sin(((worldPoint.x + worldPoint.z) * 8f) + Time.time) * 0.1f;
+						surfaceElevation += Mathf.Sin(((worldPoint.x + worldPoint.z) * 8f) + time) * 0.1f;
 					}
 
 					if (worldPoint.y - voxelHalfHeight < surfaceElevation)
 					{
 						Vector3 velocity = rootRigidbody.GetPointVelocity(worldPoint);
-						Vector3 localDampingForce = -velocity * 0.1f * rootRigidbody.mass;
+						if (!hasMass)
+						{
+							mass = rootRigidbody.mass;
+							hasMass = true;
+						}
+
+						Vector3 localDampingForce = -velocity * 0.1f * mass;
 						Vector3 force = localDampingForce + (Mathf.Sqrt(Mathf.Clamp01(((surfaceElevation - worldPoint.y) / (2 * voxelHalfHeight)) + 0.5f)) * localArchimedesForce);
 						rootRigidbody.AddForceAtPosition(force, worldPoint);
 					}

@@ -277,7 +277,8 @@ namespace SDG.Unturned
 
 		private void SendPlayerStates_Write(NetPakWriter writer, ushort updateCount, SteamPlayer forClient)
 		{
-			Vector3 recipientPosition = forClient.model.transform.position;
+			// Jdance 2026-12-19: Why was this local variable here?
+			// Vector3 recipientPosition = forClient.model.transform.position;
 
 			writer.WriteUInt32(seq);
 			writer.WriteUInt16(updateCount);

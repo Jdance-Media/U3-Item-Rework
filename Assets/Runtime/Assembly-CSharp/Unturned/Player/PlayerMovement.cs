@@ -733,7 +733,8 @@ namespace SDG.Unturned
 			const float CHECK_LENGTH = SKIN_WIDTH + 0.025f;
 			Ray ray = new Ray(position + new Vector3(0.0f, CAST_RADIUS, 0.0f), Vector3.down);
 			Physics.SphereCast(ray, CAST_RADIUS, out ground, CHECK_LENGTH, mask, QueryTriggerInteraction.Ignore);
-			_isGrounded = ground.transform != null;
+			Transform groundTransform = ground.transform;
+			_isGrounded = groundTransform != null;
 
 			if ((channel.IsLocalPlayer || Provider.isServer) && controller.enabled && controller.isGrounded)
 			{
@@ -755,9 +756,9 @@ namespace SDG.Unturned
 				materialName = "Water";
 				materialIsWater = true;
 			}
-			else if (ground.transform != null)
+			else if (groundTransform != null)
 			{
-				if (ground.transform.CompareTag("Ground"))
+				if (groundTransform.CompareTag("Ground"))
 				{
 					materialName = PhysicsTool.GetTerrainMaterialName(transform.position);
 				}
@@ -1052,9 +1053,10 @@ namespace SDG.Unturned
 		{
 			updateRegionAndBound();
 
+			Transform selfTransform = transform;
 			if (channel.IsLocalPlayer)
 			{
-				lastUpdatePos = transform.position;
+				lastUpdatePos = selfTransform.position;
 			}
 
 			if (hasPendingVehicleChange)
@@ -1069,7 +1071,7 @@ namespace SDG.Unturned
 			if (player.stance.stance == EPlayerStance.SITTING)
 			{
 				_isMoving = false;
-				checkGround(transform.position);
+				checkGround(selfTransform.position);
 				mostRecentControllerColliderHit = null;
 
 				velocity = Vector3.zero;
@@ -1081,7 +1083,7 @@ namespace SDG.Unturned
 			else if (player.stance.stance == EPlayerStance.DRIVING)
 			{
 				_isMoving = false;
-				checkGround(transform.position);
+				checkGround(selfTransform.position);
 				mostRecentControllerColliderHit = null;
 
 				velocity = Vector3.zero;
@@ -1106,7 +1108,7 @@ namespace SDG.Unturned
 			else if (player.stance.stance == EPlayerStance.CLIMB)
 			{
 				_isMoving = Mathf.Abs(move.x) > 0.1 || Mathf.Abs(move.z) > 0.1;
-				checkGround(transform.position);
+				checkGround(selfTransform.position);
 
 				// Nelson 2025-09-01: previously, this always set pendingLaunchVelocity to zero.
 				// However, when air acceleration multiplier is low, the player isn't necessarily
@@ -1117,7 +1119,7 @@ namespace SDG.Unturned
 				// while climbing I think it's reasonable to queue up a small forward boost.
 				if (move.z > 0.1f)
 				{
-					pendingLaunchVelocity = transform.rotation * new Vector3(0.0f, 0.0f, 0.5f);
+					pendingLaunchVelocity = selfTransform.rotation * new Vector3(0.0f, 0.0f, 0.5f);
 				}
 				else
 				{
@@ -1134,7 +1136,8 @@ namespace SDG.Unturned
 			else if (player.stance.stance == EPlayerStance.SWIM)
 			{
 				_isMoving = Mathf.Abs(move.x) > 0.1 || Mathf.Abs(move.z) > 0.1;
-				checkGround(transform.position);
+				Vector3 position = selfTransform.position;
+				checkGround(position);
 
 				pendingLaunchVelocity = Vector3.zero;
 
@@ -1158,10 +1161,10 @@ namespace SDG.Unturned
 
 					bool isUnderwater;
 					float surfaceElevation;
-					WaterUtility.getUnderwaterInfo(transform.position, out isUnderwater, out surfaceElevation);
+					WaterUtility.getUnderwaterInfo(position, out isUnderwater, out surfaceElevation);
 
-					velocity = transform.rotation * move.normalized * speed * 1.5f;
-					velocity.y = (surfaceElevation - 1.275f - transform.position.y) / 8f;
+					velocity = selfTransform.rotation * move.normalized * speed * 1.5f;
+					velocity.y = (surfaceElevation - 1.275f - position.y) / 8f;
 
 					mostRecentControllerColliderHit = null;
 					if (controller.enabled)
@@ -1174,7 +1177,8 @@ namespace SDG.Unturned
 			{
 				_isMoving = Mathf.Abs(move.x) > 0.1 || Mathf.Abs(move.z) > 0.1;
 				bool wasGrounded = isGrounded;
-				checkGround(transform.position);
+				Vector3 oldPosition = selfTransform.position;
+				checkGround(oldPosition);
 
 				bool updateVelocityAfterMove = false;
 				bool sliding = false;
@@ -1219,7 +1223,7 @@ namespace SDG.Unturned
 				}
 				else
 				{
-					Vector3 desiredWalkVelocity = transform.rotation * move.normalized * speed;
+					Vector3 desiredWalkVelocity = selfTransform.rotation * move.normalized * speed;
 
 					if (isGrounded)
 					{
@@ -1311,6 +1315,7 @@ namespace SDG.Unturned
 					{
 						velocity.y = JUMP * (1f + (player.skills.mastery((int) EPlayerSpeciality.OFFENSE, (int) EPlayerOffense.PARKOUR) * 0.25f)) * pluginJumpMultiplier;
 						player.life.askTire((byte) (10 * (1f - (player.skills.mastery((int) EPlayerSpeciality.OFFENSE, (int) EPlayerOffense.PARKOUR) * 0.5f))));
+						oldPosition = selfTransform.position;
 					}
 				}
 
@@ -1336,7 +1341,6 @@ namespace SDG.Unturned
 				}
 				else
 				{
-					Vector3 oldPosition = transform.position;
 					mostRecentControllerColliderHit = null;
 					if (controller.enabled)
 					{
@@ -1346,7 +1350,7 @@ namespace SDG.Unturned
 					// Moved from the earlier ground test because we want onLanded to happen before updateVelocityAfterMove 
 					if (!wasGrounded)
 					{
-						checkGround(transform.position);
+						checkGround(selfTransform.position);
 
 						if (isGrounded)
 						{
@@ -1370,7 +1374,8 @@ namespace SDG.Unturned
 							int mask = RayMasks.BLOCK_COLLISION;
 							float CAST_RADIUS = PlayerStance.RADIUS - 0.001f;
 							float snapLength = controller.stepOffset + SKIN_WIDTH;
-							Ray snapRay = new Ray(transform.position + new Vector3(0.0f, CAST_RADIUS, 0.0f), Vector3.down);
+							Vector3 snapOrigin = selfTransform.position;
+							Ray snapRay = new Ray(snapOrigin + new Vector3(0.0f, CAST_RADIUS, 0.0f), Vector3.down);
 							bool snapRayHit = Physics.SphereCast(snapRay, CAST_RADIUS, out RaycastHit snapHit, snapLength, mask, QueryTriggerInteraction.Ignore);
 #if WITH_FLOOR_SNAPPING_GIZMOS
 							RuntimeGizmos.Get().Spherecast(snapRay, CAST_RADIUS, snapLength, snapHit, Color.green, Color.red, 0.1f);
@@ -1394,7 +1399,7 @@ namespace SDG.Unturned
 #endif
 									if (canSnap)
 									{
-										transform.position += new Vector3(0.0f, -snapDelta, 0.0f);
+										selfTransform.position = snapOrigin + new Vector3(0.0f, -snapDelta, 0.0f);
 									}
 								}
 							}
@@ -1405,14 +1410,14 @@ namespace SDG.Unturned
 					{
 						// We do not always want to do this, for example when walking up a slope this would launch
 						// us over the top. Useful while midair to prevent player from sticking to walls at high velocity.
-						velocity = (transform.position - oldPosition) / deltaTime;
+						velocity = (selfTransform.position - oldPosition) / deltaTime;
 					}
 				}
 			}
 
 			if (Level.info != null && Level.info.configData.Use_Legacy_Clip_Borders)
 			{
-				Vector3 clampedPosition = transform.position;
+				Vector3 clampedPosition = selfTransform.position;
 
 				// Clamp players into horizontal bounds, but only within a certain range because
 				// technically the Russia lab is outside the map border.
@@ -1452,7 +1457,7 @@ namespace SDG.Unturned
 				// Caps are 8m tall and offset +/-4m from the level bounds.
 				clampedPosition.y = Mathf.Clamp(clampedPosition.y, 0, Level.HEIGHT);
 
-				transform.position = clampedPosition;
+				selfTransform.position = clampedPosition;
 			}
 
 			// Only server can perform ground adjustment because bypassUndergroundWhitelist flag is not replicated.
@@ -1462,10 +1467,10 @@ namespace SDG.Unturned
 				bool bypassWhitelist = bypassUndergroundWhitelist || (Dedicator.IsDedicatedServer && channel.owner.isAdmin);
 				if (!bypassWhitelist)
 				{
-					Vector3 adjustedPosition = transform.position;
+					Vector3 adjustedPosition = selfTransform.position;
 					if (UndergroundAllowlist.AdjustPosition(ref adjustedPosition, 0.5f))
 					{
-						transform.position = adjustedPosition;
+						selfTransform.position = adjustedPosition;
 					}
 				}
 			}
@@ -1475,7 +1480,7 @@ namespace SDG.Unturned
 			{
 				if (updates != null)
 				{
-					Vector3 currentPos = transform.position;
+					Vector3 currentPos = selfTransform.position;
 					if (Mathf.Abs(player.look.lastAngle - player.look.angle) > 1 || Mathf.Abs(player.look.lastRot - player.look.rot) > 1 || Mathf.Abs(lastUpdatePos.x - currentPos.x) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatePos.y - currentPos.y) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatePos.z - currentPos.z) > Provider.UPDATE_DISTANCE)
 					{
 						player.look.lastAngle = player.look.angle;
@@ -1736,65 +1741,69 @@ namespace SDG.Unturned
 				UnityEngine.Profiling.Profiler.EndSample();
 				UnityEngine.Profiling.Profiler.BeginSample("Lerp");
 
+				Vector3 position = transform.position;
+				Vector3 firstPosition;
 				if (player.stance.stance == EPlayerStance.DRIVING || player.stance.stance == EPlayerStance.SITTING)
 				{
 					player.first.localPosition = Vector3.zero;
 					player.third.localPosition = Vector3.zero;
+					firstPosition = player.first.position;
 				}
 				else
 				{
-					player.first.position = Vector3.Lerp(lastUpdatePos, transform.position, (Time.realtimeSinceStartup - player.input.tick) / PlayerInput.RATE);
+					player.first.position = Vector3.Lerp(lastUpdatePos, position, (Time.realtimeSinceStartup - player.input.tick) / PlayerInput.RATE);
+					firstPosition = player.first.position;
 					// Nelson 2024-08-19: Previously, this pushed the first-person position down by 10 cm while prone.
 					// I think we can remove that offset now that the character is snapped to the ground.
-					player.third.position = player.first.position;
+					player.third.position = firstPosition;
 				}
 
-				player.look.aim.parent.transform.position = player.first.position;//Vector3.Lerp(position, transform.position, (Time.realtimeSinceStartup-player.input.tick)/PlayerInput.RATE);//player.animator.hook.transform.position;
+				player.look.aim.parent.position = firstPosition;//Vector3.Lerp(position, transform.position, (Time.realtimeSinceStartup-player.input.tick)/PlayerInput.RATE);//player.animator.hook.transform.position;
 
 				UnityEngine.Profiling.Profiler.EndSample();
 				UnityEngine.Profiling.Profiler.BeginSample("Stats");
 
 				if (vehicle != null)
 				{
-					if ((transform.position - lastStatPos).sqrMagnitude > 1024)
+					if ((position - lastStatPos).sqrMagnitude > 1024)
 					{
-						lastStatPos = transform.position;
+						lastStatPos = position;
 					}
 					else if (Time.realtimeSinceStartup - lastStatTime > 1)
 					{
 						lastStatTime = Time.realtimeSinceStartup;
 
-						if ((transform.position - lastStatPos).sqrMagnitude > 0.1f)
+						if ((position - lastStatPos).sqrMagnitude > 0.1f)
 						{
 							int data;
 							if (Provider.provider.statisticsService.userStatisticsService.getStatistic("Travel_Vehicle", out data))
 							{
-								Provider.provider.statisticsService.userStatisticsService.setStatistic("Travel_Vehicle", data + (int) (transform.position - lastStatPos).magnitude);
+								Provider.provider.statisticsService.userStatisticsService.setStatistic("Travel_Vehicle", data + (int) (position - lastStatPos).magnitude);
 							}
 
-							lastStatPos = transform.position;
+							lastStatPos = position;
 						}
 					}
 				}
 				else
 				{
-					if ((transform.position - lastStatPos).sqrMagnitude > 256)
+					if ((position - lastStatPos).sqrMagnitude > 256)
 					{
-						lastStatPos = transform.position;
+						lastStatPos = position;
 					}
 					else if (Time.realtimeSinceStartup - lastStatTime > 1)
 					{
 						lastStatTime = Time.realtimeSinceStartup;
 
-						if ((transform.position - lastStatPos).sqrMagnitude > 0.1f)
+						if ((position - lastStatPos).sqrMagnitude > 0.1f)
 						{
 							int data;
 							if (Provider.provider.statisticsService.userStatisticsService.getStatistic("Travel_Foot", out data))
 							{
-								Provider.provider.statisticsService.userStatisticsService.setStatistic("Travel_Foot", data + (int) (transform.position - lastStatPos).magnitude);
+								Provider.provider.statisticsService.userStatisticsService.setStatistic("Travel_Foot", data + (int) (position - lastStatPos).magnitude);
 							}
 
-							lastStatPos = transform.position;
+							lastStatPos = position;
 						}
 					}
 				}
@@ -1811,7 +1820,9 @@ namespace SDG.Unturned
 				}
 				else
 				{
-					if (Mathf.Abs(lastUpdatePos.x - transform.position.x) > 0.01f || Mathf.Abs(lastUpdatePos.y - transform.position.y) > 0.01f || Mathf.Abs(lastUpdatePos.z - transform.position.z) > 0.01f)
+					Transform selfTransform = transform;
+					Vector3 position = selfTransform.position;
+					if (Mathf.Abs(lastUpdatePos.x - position.x) > 0.01f || Mathf.Abs(lastUpdatePos.y - position.y) > 0.01f || Mathf.Abs(lastUpdatePos.z - position.z) > 0.01f)
 					{
 						_isMoving = true;
 					}
@@ -1820,7 +1831,7 @@ namespace SDG.Unturned
 						_isMoving = false;
 					}
 
-					transform.localPosition = snapshot.pos;
+					selfTransform.localPosition = snapshot.pos;
 				}
 			}
 
@@ -1845,7 +1856,8 @@ namespace SDG.Unturned
 			byte new_x;
 			byte new_y;
 
-			if (Regions.tryGetCoordinate(transform.position, out new_x, out new_y))
+			Vector3 position = transform.position;
+			if (Regions.tryGetCoordinate(position, out new_x, out new_y))
 			{
 				if (new_x != region_x || new_y != region_y)
 				{
@@ -1868,6 +1880,7 @@ namespace SDG.Unturned
 				bool canIncrementIndex = true;
 
 				onRegionUpdated?.Invoke(player, updateRegionOld_X, updateRegionOld_Y, updateRegionNew_X, updateRegionNew_Y, updateRegionIndex, ref canIncrementIndex);
+				position = transform.position;
 
 				if (canIncrementIndex)
 				{
@@ -1876,7 +1889,7 @@ namespace SDG.Unturned
 			}
 
 			byte newBound;
-			LevelNavigation.tryGetBounds(transform.position, out newBound);
+			LevelNavigation.tryGetBounds(position, out newBound);
 
 			if (newBound != bound)
 			{
@@ -1885,12 +1898,13 @@ namespace SDG.Unturned
 				_bound = newBound;
 
 				onBoundUpdated?.Invoke(player, oldBound, newBound);
+				position = transform.position;
 			}
 
 			if (Provider.isServer)
 			{
 				byte newNav;
-				LevelNavigation.tryGetNavigation(transform.position, out newNav);
+				LevelNavigation.tryGetNavigation(position, out newNav);
 
 				if (newNav != nav)
 				{
@@ -1898,20 +1912,21 @@ namespace SDG.Unturned
 					_nav = newNav;
 
 					TriggerPlayerNavChanged(oldNav, newNav);
+					position = transform.position;
 				}
 			}
 
 			bool newSafe = false;
-			newSafe = LevelNodes.isPointInsideSafezone(transform.position, out isSafeInfo);
+			newSafe = LevelNodes.isPointInsideSafezone(position, out isSafeInfo);
 
 			bool newRadiated = false;
 			IDeadzoneNode newDeadzoneInfo = null;
 
-			HordePurchaseVolume newPurchaseNode = HordePurchaseVolumeManager.Get().GetFirstOverlappingVolume(transform.position);
+			HordePurchaseVolume newPurchaseNode = HordePurchaseVolumeManager.Get().GetFirstOverlappingVolume(position);
 			effectNode = null;
-			inSnow = LevelLighting.isPositionSnowy(transform.position);
+			inSnow = LevelLighting.isPositionSnowy(position);
 
-			SDG.Framework.Devkit.AmbianceVolume ambianceVolume = SDG.Framework.Devkit.AmbianceVolumeManager.Get().GetFirstOverlappingVolume(transform.position);
+			SDG.Framework.Devkit.AmbianceVolume ambianceVolume = SDG.Framework.Devkit.AmbianceVolumeManager.Get().GetFirstOverlappingVolume(position);
 			if (ambianceVolume != null)
 			{
 				effectNode = ambianceVolume;
@@ -1931,7 +1946,7 @@ namespace SDG.Unturned
 
 			inSnow &= LevelLighting.snowyness == ELightingSnow.BLIZZARD;
 
-			SDG.Framework.Devkit.DeadzoneVolume deadzoneVolume = DeadzoneVolumeManager.Get().GetMostDangerousOverlappingVolume(transform.position);
+			SDG.Framework.Devkit.DeadzoneVolume deadzoneVolume = DeadzoneVolumeManager.Get().GetMostDangerousOverlappingVolume(position);
 			if (deadzoneVolume != null)
 			{
 				newRadiated = true;

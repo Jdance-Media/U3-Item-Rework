@@ -1695,8 +1695,9 @@ namespace SDG.Unturned
 				{
 					updated.isUpdated = false;
 					writer.WriteUInt16(updated.id);
-					writer.WriteClampedVector3(updated.transform.position);
-					writer.WriteDegrees(updated.transform.eulerAngles.y);
+					updated.transform.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
+					writer.WriteClampedVector3(position);
+					writer.WriteDegrees(rotation.eulerAngles.y);
 				}
 			}
 		}

@@ -502,19 +502,18 @@ namespace SDG.Unturned
 				interactableItem.item = new Item(asset, amount, quality, state);
 				interactableItem.asset = asset;
 
-				item.position = point + (Vector3.up * 0.75f);
-				item.rotation = Quaternion.Euler(-90 + Random.Range(-15, 15), Random.Range(0, 360), Random.Range(-15, 15));
+				item.SetPositionAndRotation(point + (Vector3.up * 0.75f), Quaternion.Euler(-90 + Random.Range(-15, 15), Random.Range(0, 360), Random.Range(-15, 15)));
 
-				item.gameObject.AddComponent<Rigidbody>();
-				item.GetComponent<Rigidbody>().interpolation = RigidbodyInterpolation.Interpolate;
-				item.GetComponent<Rigidbody>().collisionDetectionMode = CollisionDetectionMode.Discrete;
-				item.GetComponent<Rigidbody>().drag = 0.5f;
-				item.GetComponent<Rigidbody>().angularDrag = 0.1f;
+				Rigidbody rigidbody = item.gameObject.AddComponent<Rigidbody>();
+				rigidbody.interpolation = RigidbodyInterpolation.Interpolate;
+				rigidbody.collisionDetectionMode = CollisionDetectionMode.Discrete;
+				rigidbody.drag = 0.5f;
+				rigidbody.angularDrag = 0.1f;
 
 				if (LevelObjects.IsRegionUpdating(new Vector2Int(x, y))) // disable physics if still loading objects
 				{
-					item.GetComponent<Rigidbody>().useGravity = false;
-					item.GetComponent<Rigidbody>().isKinematic = true;
+					rigidbody.useGravity = false;
+					rigidbody.isKinematic = true;
 				}
 
 				ItemDrop drop = new ItemDrop(origin, interactableItem, instanceID);
@@ -764,9 +763,10 @@ namespace SDG.Unturned
 
 			if (regions[despawnItems_X, despawnItems_Y].items.Count > 0) // this is still here from when despawns tried until failure
 			{
+				float time = Time.realtimeSinceStartup;
 				for (int index = 0; index < regions[despawnItems_X, despawnItems_Y].items.Count; index++)
 				{
-					if (Time.realtimeSinceStartup - regions[despawnItems_X, despawnItems_Y].items[index].lastDropped > (regions[despawnItems_X, despawnItems_Y].items[index].isDropped ? Provider.modeConfigData.Items.Despawn_Dropped_Time : Provider.modeConfigData.Items.Despawn_Natural_Time))
+					if (time - regions[despawnItems_X, despawnItems_Y].items[index].lastDropped > (regions[despawnItems_X, despawnItems_Y].items[index].isDropped ? Provider.modeConfigData.Items.Despawn_Dropped_Time : Provider.modeConfigData.Items.Despawn_Natural_Time))
 					{
 						uint instanceID = regions[despawnItems_X, despawnItems_Y].items[index].instanceID;
 						regions[despawnItems_X, despawnItems_Y].items.RemoveAt(index);

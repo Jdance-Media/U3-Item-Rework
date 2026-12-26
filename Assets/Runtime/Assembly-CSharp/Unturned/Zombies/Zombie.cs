@@ -2008,9 +2008,10 @@ namespace SDG.Unturned
 				return;
 			}
 
-			float delta = Time.time - lastTick;
-			lastTick = Time.time;
-			lastPull = Time.time;
+			float time = Time.time;
+			float delta = time - lastTick;
+			lastTick = time;
+			lastPull = time;
 
 			//lastWander = Time.realtimeSinceStartup;
 
@@ -2041,7 +2042,7 @@ namespace SDG.Unturned
 			}
 			else if (huntType == EHuntType.POINT)
 			{
-				if ((!isMoving || isStuck) && Time.time - lastHunted > 3f)
+				if ((!isMoving || isStuck) && time - lastHunted > 3f)
 				{
 					stop();
 					return;
@@ -2085,7 +2086,7 @@ namespace SDG.Unturned
 
 			if (isStuck)
 			{
-				float timeSinceStuck = Time.time - lastStuck;
+				float timeSinceStuck = time - lastStuck;
 				if (timeSinceStuck > 0.75f)
 				{
 					stuckSearchTimer += delta;
@@ -2105,9 +2106,9 @@ namespace SDG.Unturned
 					stuckSearchTimer = 0.0f;
 				}
 
-				if (timeSinceStuck > 5.0f && zombieRegion.hasBeacon && Time.time - lastAttack > 10.0f)
+				if (timeSinceStuck > 5.0f && zombieRegion.hasBeacon && time - lastAttack > 10.0f)
 				{
-					lastStuck = Time.time;
+					lastStuck = time;
 					stuckSearchTimer = 0.0f;
 					// Zombie has been stuck for a while during horde beacon which prevents it from being completed,
 					// though only if not attacking recently because the zombie might be stuck while attacking buildable.
@@ -2116,12 +2117,13 @@ namespace SDG.Unturned
 				}
 			}
 
+			Vector3 position = transform.position;
 			// Nelson 2024-10-16: Clear target if it's moved out of range or is inactive. There was a bug with zombies
 			// continuing to attack pooled barricades. The detection radius is 4 m so 8 m should be safe for clearing.
 			if (targetBarricade != null)
 			{
 				if (!targetBarricade.gameObject.activeInHierarchy
-					|| (targetBarricade.transform.position - transform.position).sqrMagnitude > 64.0f)
+					|| (targetBarricade.position - position).sqrMagnitude > 64.0f)
 				{
 					targetBarricade = null;
 				}
@@ -2129,7 +2131,7 @@ namespace SDG.Unturned
 			if (targetStructure != null)
 			{
 				if (!targetStructure.gameObject.activeInHierarchy
-					|| (targetStructure.transform.position - transform.position).sqrMagnitude > 64.0f)
+					|| (targetStructure.position - position).sqrMagnitude > 64.0f)
 				{
 					targetStructure = null;
 				}
@@ -2139,39 +2141,41 @@ namespace SDG.Unturned
 			float verticalDistanceFromTarget;
 			if (targetBarricade != null)
 			{
-				sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(targetBarricade.position, transform.position);
-				verticalDistanceFromTarget = Mathf.Abs(targetBarricade.position.y - transform.position.y);
-				target.position = targetBarricade.position;
+				Vector3 barricadePosition = targetBarricade.position;
+				sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(barricadePosition, position);
+				verticalDistanceFromTarget = Mathf.Abs(barricadePosition.y - position.y);
+				target.position = barricadePosition;
 
 				seeker.CanTurn = false;
-				seeker.TargetDirection = targetBarricade.position - transform.position;
+				seeker.TargetDirection = barricadePosition - position;
 			}
 			else if (targetStructure != null)
 			{
 				sqrHorizontalDistanceFromTarget = 0.0f;
 				verticalDistanceFromTarget = 0.0f;
-				target.position = transform.position;
+				target.position = position;
 
 				seeker.CanTurn = false;
-				seeker.TargetDirection = targetStructure.position - transform.position;
+				seeker.TargetDirection = targetStructure.position - position;
 			}
 			else if (targetObstructionVehicle != null)
 			{
-				sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(targetObstructionVehicle.transform.position, transform.position);
-				verticalDistanceFromTarget = Mathf.Abs(targetObstructionVehicle.transform.position.y - transform.position.y);
-				target.position = targetObstructionVehicle.transform.position;
+				Vector3 vehiclePosition = targetObstructionVehicle.transform.position;
+				sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(vehiclePosition, position);
+				verticalDistanceFromTarget = Mathf.Abs(vehiclePosition.y - position.y);
+				target.position = vehiclePosition;
 
 				seeker.CanTurn = false;
-				seeker.TargetDirection = targetObstructionVehicle.transform.position - transform.position;
+				seeker.TargetDirection = vehiclePosition - position;
 			}
 			else if (targetObject != null)
 			{
 				sqrHorizontalDistanceFromTarget = 0.0f;
 				verticalDistanceFromTarget = 0.0f;
-				target.position = transform.position;
+				target.position = position;
 
 				seeker.CanTurn = false;
-				seeker.TargetDirection = targetObject.transform.position - transform.position;
+				seeker.TargetDirection = targetObject.transform.position - position;
 			}
 			else if (player != null)
 			{
@@ -2193,9 +2197,10 @@ namespace SDG.Unturned
 
 				if (targetPassengerVehicle != null)
 				{
-					sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(targetPassengerVehicle.transform.position, transform.position);
-					verticalDistanceFromTarget = Mathf.Abs(targetPassengerVehicle.transform.position.y - transform.position.y);
-					target.position = targetPassengerVehicle.transform.position;
+					Vector3 vehiclePosition = targetPassengerVehicle.transform.position;
+					sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(vehiclePosition, position);
+					verticalDistanceFromTarget = Mathf.Abs(vehiclePosition.y - position.y);
+					target.position = vehiclePosition;
 
 					// Nelson 2024-12-11: Previously, canTurn was false here. This prevented zombies from pathfinding
 					// to the vehicle. (public issue #4805) I'm unsure what the original reasoning behind turning off
@@ -2204,10 +2209,12 @@ namespace SDG.Unturned
 				}
 				else
 				{
-					sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(player.transform.position, transform.position);
-					verticalDistanceFromTarget = Mathf.Abs(player.transform.position.y - transform.position.y);
+					Transform playerTransform = player.transform;
+					Vector3 playerPosition = playerTransform.position;
+					sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(playerPosition, position);
+					verticalDistanceFromTarget = Mathf.Abs(playerPosition.y - position.y);
 
-					target.position = player.transform.position;
+					target.position = playerPosition;
 
 					if (path == EZombiePath.LEFT_FLANK)
 					{
@@ -2217,24 +2224,24 @@ namespace SDG.Unturned
 						if (sqrHorizontalDistanceFromTarget > 100)
 						{
 							seeker.CanTurn = true;
-							target.position += (player.transform.right * 9.0f) + (player.transform.forward * -4.0f);
+							target.position += (playerTransform.right * 9.0f) + (playerTransform.forward * -4.0f);
 						}
-						else if (sqrHorizontalDistanceFromTarget > 20 || Vector3.Dot((transform.position - player.transform.position).normalized, player.transform.forward) > 0.0f)
+						else if (sqrHorizontalDistanceFromTarget > 20 || Vector3.Dot((position - playerPosition).normalized, playerTransform.forward) > 0.0f)
 						{
 							seeker.CanTurn = true;
-							target.position += (player.transform.right * 3.0f) + (player.transform.forward * -3.0f);
+							target.position += (playerTransform.right * 3.0f) + (playerTransform.forward * -3.0f);
 						}
 						else
 						{
 							if (sqrHorizontalDistanceFromTarget > 4)
 							{
 								seeker.CanTurn = true;
-								target.position -= player.transform.forward;
+								target.position -= playerTransform.forward;
 							}
 							else
 							{
 								seeker.CanTurn = false;
-								seeker.TargetDirection = player.transform.position - transform.position;
+								seeker.TargetDirection = playerPosition - position;
 							}
 						}
 					}
@@ -2243,24 +2250,24 @@ namespace SDG.Unturned
 						if (sqrHorizontalDistanceFromTarget > 100)
 						{
 							seeker.CanTurn = true;
-							target.position += (player.transform.right * -9.0f) + (player.transform.forward * -4.0f);
+							target.position += (playerTransform.right * -9.0f) + (playerTransform.forward * -4.0f);
 						}
-						else if (sqrHorizontalDistanceFromTarget > 20 || Vector3.Dot((transform.position - player.transform.position).normalized, player.transform.forward) > 0.0f)
+						else if (sqrHorizontalDistanceFromTarget > 20 || Vector3.Dot((position - playerPosition).normalized, playerTransform.forward) > 0.0f)
 						{
 							seeker.CanTurn = true;
-							target.position += (player.transform.right * -3.0f) + (player.transform.forward * -3.0f);
+							target.position += (playerTransform.right * -3.0f) + (playerTransform.forward * -3.0f);
 						}
 						else
 						{
 							if (sqrHorizontalDistanceFromTarget > 4)
 							{
 								seeker.CanTurn = true;
-								target.position -= player.transform.forward;
+								target.position -= playerTransform.forward;
 							}
 							else
 							{
 								seeker.CanTurn = false;
-								seeker.TargetDirection = player.transform.position - transform.position;
+								seeker.TargetDirection = playerPosition - position;
 							}
 						}
 					}
@@ -2274,7 +2281,7 @@ namespace SDG.Unturned
 						else
 						{
 							seeker.CanTurn = false;
-							seeker.TargetDirection = player.transform.position - transform.position;
+							seeker.TargetDirection = playerPosition - position;
 						}
 					}
 					else if (path == EZombiePath.RIGHT)
@@ -2287,7 +2294,7 @@ namespace SDG.Unturned
 						else
 						{
 							seeker.CanTurn = false;
-							seeker.TargetDirection = player.transform.position - transform.position;
+							seeker.TargetDirection = playerPosition - position;
 						}
 					}
 					else if (path == EZombiePath.RUSH)
@@ -2300,7 +2307,7 @@ namespace SDG.Unturned
 						else
 						{
 							seeker.CanTurn = false;
-							seeker.TargetDirection = player.transform.position - transform.position;
+							seeker.TargetDirection = playerPosition - position;
 						}
 					}
 
@@ -2315,8 +2322,8 @@ namespace SDG.Unturned
 			}
 			else
 			{
-				sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(target.position, transform.position);
-				verticalDistanceFromTarget = Mathf.Abs(target.position.y - transform.position.y);
+				sqrHorizontalDistanceFromTarget = MathfEx.HorizontalDistanceSquared(target.position, position);
+				verticalDistanceFromTarget = Mathf.Abs(target.position.y - position.y);
 
 				seeker.CanTurn = true;
 			}
@@ -2335,7 +2342,7 @@ namespace SDG.Unturned
 
 			if (player != null || targetBarricade != null || targetStructure != null || targetObstructionVehicle != null || targetPassengerVehicle != null || targetObject != null)
 			{
-				if (player != null && Time.time - lastStartle > specialStartleDelay && Time.time - lastAttack > specialAttackDelay && Time.time - lastSpecial > specialUseDelay)
+				if (player != null && time - lastStartle > specialStartleDelay && time - lastAttack > specialAttackDelay && time - lastSpecial > specialUseDelay)
 				{
 					availableAbilityChoices.Clear();
 
@@ -2376,7 +2383,7 @@ namespace SDG.Unturned
 						}
 					}
 
-					if ((speciality == EZombieSpeciality.BOSS_KUWAIT || speciality.IsFromBuakMap()) && Time.time - lastFlashbang > flashbangDelay)
+					if ((speciality == EZombieSpeciality.BOSS_KUWAIT || speciality.IsFromBuakMap()) && time - lastFlashbang > flashbangDelay)
 					{
 						if (sqrHorizontalDistanceFromTarget > 4 && sqrHorizontalDistanceFromTarget < 32 * 32)
 						{
@@ -2386,7 +2393,7 @@ namespace SDG.Unturned
 
 					if (availableAbilityChoices.Count > 0)
 					{
-						lastSpecial = Time.time;
+						lastSpecial = time;
 
 						EAbilityChoice abilityChoice = availableAbilityChoices.RandomOrDefault();
 						if (abilityChoice == EAbilityChoice.ThrowBoulder)
@@ -2432,7 +2439,7 @@ namespace SDG.Unturned
 						{
 							specialUseDelay = Random.Range(1.0f, 2.0f);
 
-							lastFlashbang = Time.time;
+							lastFlashbang = time;
 							flashbangDelay = Random.Range(30.0f, 45.0f);
 
 							EffectAsset flashbangEffect = speciality == EZombieSpeciality.BOSS_KUWAIT ? KuwaitBossFlashbangRef.Find() : BuakBossFlashbangRef.Find();
@@ -2440,7 +2447,7 @@ namespace SDG.Unturned
 							{
 								TriggerEffectParameters effectParameters = new TriggerEffectParameters(flashbangEffect);
 								effectParameters.reliable = true;
-								effectParameters.position = transform.position + new Vector3(0.0f, 5.0f, 0.0f);
+								effectParameters.position = position + new Vector3(0.0f, 5.0f, 0.0f);
 								EffectManager.triggerEffect(effectParameters);
 							}
 							else
@@ -2453,11 +2460,11 @@ namespace SDG.Unturned
 
 				if ((targetStructure != null || sqrHorizontalDistanceFromTarget < GetHorizontalAttackRangeSquared()) && verticalDistanceFromTarget < GetVerticalAttackRange())
 				{
-					if (speciality == EZombieSpeciality.SPRINTER || Time.time - lastTarget > (Dedicator.IsDedicatedServer ? 0.5f : 0.1f))
+					if (speciality == EZombieSpeciality.SPRINTER || time - lastTarget > (Dedicator.IsDedicatedServer ? 0.5f : 0.1f))
 					{
 						if (isAttacking)
 						{
-							if (Time.time - lastAttack > attackTime / 2)
+							if (time - lastAttack > attackTime / 2)
 							{
 								isAttacking = false;
 								byte damage = (byte) (LevelZombies.tables[type].damage * (isHyper ? 1.5f : 1));
@@ -2474,7 +2481,7 @@ namespace SDG.Unturned
 
 								if (targetStructure != null)
 								{
-									StructureManager.damage(targetStructure, (target.position - transform.position).normalized * damage, damage, 1, true, damageOrigin: EDamageOrigin.Zombie_Swipe);
+									StructureManager.damage(targetStructure, (target.position - position).normalized * damage, damage, 1, true, damageOrigin: EDamageOrigin.Zombie_Swipe);
 
 									if (targetStructure == null || !targetStructure.CompareTag("Structure"))
 									{
@@ -2482,7 +2489,7 @@ namespace SDG.Unturned
 
 										isStuck = false;
 
-										lastStuck = Time.time;
+										lastStuck = time;
 										stuckSearchTimer = 0.0f;
 									}
 								}
@@ -2504,7 +2511,7 @@ namespace SDG.Unturned
 									{
 										float times = targetObject.asset.RubbleZombieDamageMultiplier;
 
-										Vector3 dir = (target.position - transform.position).normalized * damage;
+										Vector3 dir = (target.position - position).normalized * damage;
 										ObjectManager.damage(targetObject.transform, dir, sectionIndex, damage, times,
 											out EPlayerKill kill, out uint xp, damageOrigin: EDamageOrigin.Zombie_Swipe, trackKill: false);
 									}
@@ -2683,7 +2690,7 @@ namespace SDG.Unturned
 									}
 
 									EPlayerKill kill;
-									DamageTool.damage(player, EDeathCause.ZOMBIE, ELimb.SKULL, Provider.server, (target.position - transform.position).normalized, damage, 1.0f, out kill);
+									DamageTool.damage(player, EDeathCause.ZOMBIE, ELimb.SKULL, Provider.server, (target.position - position).normalized, damage, 1.0f, out kill);
 
 									player.life.askInfect((byte) (damage / 3 * (1f - (player.skills.mastery((int) EPlayerSpeciality.DEFENSE, (int) EPlayerDefense.IMMUNITY) * 0.5f))));
 								}
@@ -2691,7 +2698,7 @@ namespace SDG.Unturned
 						}
 						else
 						{
-							if (Time.time - lastAttack > 1)
+							if (time - lastAttack > 1)
 							{
 								isAttacking = true;
 
@@ -2713,7 +2720,7 @@ namespace SDG.Unturned
 				}
 				else
 				{
-					lastTarget = Time.time;
+					lastTarget = time;
 					isAttacking = false;
 				}
 			}
@@ -2744,10 +2751,12 @@ namespace SDG.Unturned
 			{
 				if (!isUpdated)
 				{
-					if (Mathf.Abs(lastUpdatedPos.x - transform.position.x) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedPos.y - transform.position.y) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedPos.z - transform.position.z) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedAngle - transform.rotation.eulerAngles.y) > 1)
+					transform.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
+					float yEuler = rotation.eulerAngles.y;
+					if (Mathf.Abs(lastUpdatedPos.x - position.x) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedPos.y - position.y) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedPos.z - position.z) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedAngle - yEuler) > 1)
 					{
-						lastUpdatedPos = transform.position;
-						lastUpdatedAngle = transform.rotation.eulerAngles.y;
+						lastUpdatedPos = position;
+						lastUpdatedAngle = yEuler;
 
 						isUpdated = true;
 						zombieRegion.updates++;
@@ -2765,7 +2774,7 @@ namespace SDG.Unturned
 						}
 						else if (zombieRegion.HasInfiniteAgroRange)
 						{
-							if (player != null && (player.transform.position - transform.position).sqrMagnitude > 4)
+							if (player != null && (player.transform.position - position).sqrMagnitude > 4)
 							{
 								isStuck = true;
 							}
@@ -2793,7 +2802,8 @@ namespace SDG.Unturned
 			}
 			else
 			{
-				if (Mathf.Abs(lastUpdatedPos.x - transform.position.x) > 0.01f || Mathf.Abs(lastUpdatedPos.y - transform.position.y) > 0.01f || Mathf.Abs(lastUpdatedPos.z - transform.position.z) > 0.01f)
+				transform.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
+				if (Mathf.Abs(lastUpdatedPos.x - position.x) > 0.01f || Mathf.Abs(lastUpdatedPos.y - position.y) > 0.01f || Mathf.Abs(lastUpdatedPos.z - position.z) > 0.01f)
 				{
 					isMoving = true;
 				}
@@ -2802,8 +2812,9 @@ namespace SDG.Unturned
 					isMoving = false;
 				}
 
-				transform.position = Vector3.Lerp(transform.position, interpPositionTarget, Time.deltaTime * Provider.INTERP_SPEED);
-				transform.rotation = Quaternion.Euler(0.0f, Mathf.LerpAngle(transform.rotation.eulerAngles.y, interpYawTarget, Time.deltaTime * Provider.INTERP_SPEED), 0.0f);
+				position = Vector3.Lerp(position, interpPositionTarget, Time.deltaTime * Provider.INTERP_SPEED);
+				float yEuler = Mathf.LerpAngle(rotation.eulerAngles.y, interpYawTarget, Time.deltaTime * Provider.INTERP_SPEED);
+				transform.SetPositionAndRotation(position, Quaternion.Euler(0.0f, yEuler, 0.0f));
 			}
 
 			UnityEngine.Profiling.Profiler.EndSample();
@@ -2839,9 +2850,10 @@ namespace SDG.Unturned
 
 					if (Provider.isServer)
 					{
+						Vector3 position = transform.position;
 						if (player != null)
 						{
-							Vector3 offset = player.transform.position - transform.position;
+							Vector3 offset = player.transform.position - position;
 							float distance = offset.magnitude;
 							offset += Vector3.up * distance * 0.1f;
 
@@ -2856,11 +2868,11 @@ namespace SDG.Unturned
 
 							Vector3 normal = offset / distance;
 
-							ZombieManager.sendZombieBoulder(this, transform.position + (Vector3.up * transform.localScale.y * 1.9f), normal);
+							ZombieManager.sendZombieBoulder(this, position + (Vector3.up * transform.localScale.y * 1.9f), normal);
 						}
 						else
 						{
-							ZombieManager.sendZombieBoulder(this, transform.position + (Vector3.up * transform.localScale.y * 1.9f), Vector3.forward);
+							ZombieManager.sendZombieBoulder(this, position + (Vector3.up * transform.localScale.y * 1.9f), Vector3.forward);
 						}
 					}
 				}
@@ -2874,17 +2886,18 @@ namespace SDG.Unturned
 
 					if (Provider.isServer)
 					{
+						Vector3 position = transform.position;
 						if (player != null)
 						{
-							Vector3 offset = player.transform.position - transform.position;
+							Vector3 offset = player.transform.position - position;
 							float distance = offset.magnitude;
 							offset += Vector3.up * distance * 0.25f;
 
-							ZombieManager.sendZombieAcid(this, transform.position + (Vector3.up * transform.localScale.y * 1.75f), offset.normalized);
+							ZombieManager.sendZombieAcid(this, position + (Vector3.up * transform.localScale.y * 1.75f), offset.normalized);
 						}
 						else
 						{
-							ZombieManager.sendZombieAcid(this, transform.position + (Vector3.up * transform.localScale.y * 1.75f), Vector3.forward);
+							ZombieManager.sendZombieAcid(this, position + (Vector3.up * transform.localScale.y * 1.75f), Vector3.forward);
 						}
 					}
 				}
@@ -2901,10 +2914,11 @@ namespace SDG.Unturned
 						if (player != null)
 						{
 							Vector3 target = player.look.aim.position;
-							Vector3 offset = target - (transform.position + new Vector3(0, 2, 0));
+							Vector3 position = transform.position;
+							Vector3 offset = target - (position + new Vector3(0, 2, 0));
 
 							RaycastHit obstruction;
-							if (Physics.Raycast(new Ray(transform.position + new Vector3(0, 2, 0), offset), out obstruction, offset.magnitude - 0.025f, RayMasks.BLOCK_SENTRY))
+							if (Physics.Raycast(new Ray(position + new Vector3(0, 2, 0), offset), out obstruction, offset.magnitude - 0.025f, RayMasks.BLOCK_SENTRY))
 							{
 								target = obstruction.point + obstruction.normal;
 							}
@@ -2937,14 +2951,15 @@ namespace SDG.Unturned
 						float vehicleDamage = Provider.modeConfigData.Zombies.Can_Target_Vehicles ? 500.0f : 0.0f;
 
 						List<EPlayerKill> kills;
-						DamageTool.explode(transform.position + new Vector3(0.0f, 1.5f, 0.0f), 10.0f, EDeathCause.BOULDER, Steamworks.CSteamID.Nil, 60.0f, 0.0f, 0.0f, barricadeDamage, structureDamage, vehicleDamage, 500.0f, 500.0f, out kills, EExplosionDamageType.ZOMBIE_ACID, 32.0f, damageOrigin: EDamageOrigin.Zombie_Stomp);
+						Vector3 position = transform.position;
+						DamageTool.explode(position + new Vector3(0.0f, 1.5f, 0.0f), 10.0f, EDeathCause.BOULDER, Steamworks.CSteamID.Nil, 60.0f, 0.0f, 0.0f, barricadeDamage, structureDamage, vehicleDamage, 500.0f, 500.0f, out kills, EExplosionDamageType.ZOMBIE_ACID, 32.0f, damageOrigin: EDamageOrigin.Zombie_Stomp);
 
 						EffectAsset metal_2 = Boulder.Metal_2_Ref.Find();
 						if (metal_2 != null)
 						{
 							TriggerEffectParameters triggerEffectParameters = new TriggerEffectParameters(metal_2);
 							triggerEffectParameters.relevantDistance = EffectManager.MEDIUM;
-							triggerEffectParameters.position = transform.position;
+							triggerEffectParameters.position = position;
 							EffectManager.triggerEffect(triggerEffectParameters);
 						}
 					}
@@ -2972,9 +2987,11 @@ namespace SDG.Unturned
 							float vehicleDamage = Provider.modeConfigData.Zombies.Can_Target_Vehicles ? otherDamage : 0.0f;
 
 							List<EPlayerKill> kills;
-							DamageTool.explode(transform.position + new Vector3(0.0f, 1.25f, 0.0f) + (transform.forward * 3.0f), 2.0f, EDeathCause.BURNER, Steamworks.CSteamID.Nil, playerDamage, 0.0f, 0.0f, barricadeDamage, structureDamage, vehicleDamage, otherDamage, otherDamage, out kills, EExplosionDamageType.ZOMBIE_FIRE, 4.0f, false, damageOrigin: EDamageOrigin.Zombie_Fire_Breath);
-							DamageTool.explode(transform.position + new Vector3(0.0f, 1.25f, 0.0f) + (transform.forward * 7.0f), 3.0f, EDeathCause.BURNER, Steamworks.CSteamID.Nil, playerDamage, 0.0f, 0.0f, barricadeDamage, structureDamage, vehicleDamage, otherDamage, otherDamage, out kills, EExplosionDamageType.ZOMBIE_FIRE, 4.0f, false, damageOrigin: EDamageOrigin.Zombie_Fire_Breath);
-							DamageTool.explode(transform.position + new Vector3(0.0f, 1.25f, 0.0f) + (transform.forward * 12.0f), 4.0f, EDeathCause.BURNER, Steamworks.CSteamID.Nil, playerDamage, 0.0f, 0.0f, barricadeDamage, structureDamage, vehicleDamage, otherDamage, otherDamage, out kills, EExplosionDamageType.ZOMBIE_FIRE, 4.0f, false, damageOrigin: EDamageOrigin.Zombie_Fire_Breath);
+							Vector3 position = transform.position;
+							Vector3 forward = transform.forward;
+							DamageTool.explode(position + new Vector3(0.0f, 1.25f, 0.0f) + (forward * 3.0f), 2.0f, EDeathCause.BURNER, Steamworks.CSteamID.Nil, playerDamage, 0.0f, 0.0f, barricadeDamage, structureDamage, vehicleDamage, otherDamage, otherDamage, out kills, EExplosionDamageType.ZOMBIE_FIRE, 4.0f, false, damageOrigin: EDamageOrigin.Zombie_Fire_Breath);
+							DamageTool.explode(position + new Vector3(0.0f, 1.25f, 0.0f) + (forward * 7.0f), 3.0f, EDeathCause.BURNER, Steamworks.CSteamID.Nil, playerDamage, 0.0f, 0.0f, barricadeDamage, structureDamage, vehicleDamage, otherDamage, otherDamage, out kills, EExplosionDamageType.ZOMBIE_FIRE, 4.0f, false, damageOrigin: EDamageOrigin.Zombie_Fire_Breath);
+							DamageTool.explode(position + new Vector3(0.0f, 1.25f, 0.0f) + (forward * 12.0f), 4.0f, EDeathCause.BURNER, Steamworks.CSteamID.Nil, playerDamage, 0.0f, 0.0f, barricadeDamage, structureDamage, vehicleDamage, otherDamage, otherDamage, out kills, EExplosionDamageType.ZOMBIE_FIRE, 4.0f, false, damageOrigin: EDamageOrigin.Zombie_Fire_Breath);
 						}
 					}
 				}

@@ -1122,19 +1122,21 @@ namespace SDG.Unturned
 			if (equippedBarricadeAsset.build == EBuild.HATCH)
 			{
 				Physics.SphereCast(player.look.aim.position, 0.1f, player.look.aim.forward, out hit, equippedBarricadeAsset.range, RayMasks.SLOTS_INTERACT);
+				Transform hitTransform = hit.transform;
 
-				if (hit.transform != null)
+				if (hitTransform != null)
 				{
-					if (hit.transform.CompareTag("Logic") && hit.transform.name == "Hatch")
+					if (hitTransform.CompareTag("Logic") && hitTransform.name == "Hatch")
 					{
-						point = hit.transform.position;
-						float hitAngle = Quaternion.LookRotation(hit.transform.forward).eulerAngles.y; // Nelson 2024-08-08: Quickly patching public issue #4621. 
+						point = hitTransform.position;
+						float hitAngle = Quaternion.LookRotation(hitTransform.forward).eulerAngles.y; // Nelson 2024-08-08: Quickly patching public issue #4621. 
 						angle_y = hitAngle;
 
-						float dot_0 = Vector3.Dot(MainCamera.instance.transform.forward, hit.transform.forward);
-						float dot_1 = Vector3.Dot(MainCamera.instance.transform.forward, hit.transform.right);
-						float dot_2 = Vector3.Dot(MainCamera.instance.transform.forward, -hit.transform.forward);
-						float dot_3 = Vector3.Dot(MainCamera.instance.transform.forward, -hit.transform.right);
+						Vector3 cameraForward = MainCamera.instance.transform.forward;
+						float dot_0 = Vector3.Dot(cameraForward, hitTransform.forward);
+						float dot_1 = Vector3.Dot(cameraForward, hitTransform.right);
+						float dot_2 = Vector3.Dot(cameraForward, -hitTransform.forward);
+						float dot_3 = Vector3.Dot(cameraForward, -hitTransform.right);
 
 						float dot = dot_0;
 
@@ -1208,25 +1210,26 @@ namespace SDG.Unturned
 			if (equippedBarricadeAsset.build == EBuild.GATE)
 			{
 				Physics.SphereCast(player.look.aim.position, 0.1f, player.look.aim.forward, out hit, equippedBarricadeAsset.range, RayMasks.SLOTS_INTERACT);
+				Transform hitTransform = hit.transform;
 
-				if (hit.transform != null)
+				if (hitTransform != null)
 				{
-					if (hit.transform.CompareTag("Logic") && hit.transform.name == "Gate")
+					if (hitTransform.CompareTag("Logic") && hitTransform.name == "Gate")
 					{
-						point = hit.transform.position;
+						point = hitTransform.position;
 
-						if (Mathf.Abs(Vector3.Dot(hit.transform.up, Vector3.up)) > 0.5f)
+						if (Mathf.Abs(Vector3.Dot(hitTransform.up, Vector3.up)) > 0.5f)
 						{
-							angle_y = Quaternion.LookRotation(hit.transform.forward).eulerAngles.y; // Nelson 2024-08-08: Quickly patching public issue #4621. 
-							if (Vector3.Dot(MainCamera.instance.transform.forward, hit.transform.forward) < 0.0f)
+							angle_y = Quaternion.LookRotation(hitTransform.forward).eulerAngles.y; // Nelson 2024-08-08: Quickly patching public issue #4621. 
+							if (Vector3.Dot(MainCamera.instance.transform.forward, hitTransform.forward) < 0.0f)
 							{
 								angle_y += 180.0f;
 							}
 						}
 						else
 						{
-							angle_y = Quaternion.LookRotation(hit.transform.up).eulerAngles.y; // Nelson 2024-08-08: Quickly patching public issue #4621. 
-							if (Vector3.Dot(MainCamera.instance.transform.forward, hit.transform.up) > 0.0f)
+							angle_y = Quaternion.LookRotation(hitTransform.up).eulerAngles.y; // Nelson 2024-08-08: Quickly patching public issue #4621. 
+							if (Vector3.Dot(MainCamera.instance.transform.forward, hitTransform.up) > 0.0f)
 							{
 								angle_y += 180.0f;
 							}
@@ -1252,7 +1255,7 @@ namespace SDG.Unturned
 							return false;
 						}
 
-						if (Physics.OverlapSphereNonAlloc(point + (hit.transform.forward * -1.5f) + (hit.transform.up * -2f), 0.25f, checkColliders, RayMasks.BLOCK_FRAME) > 0)
+						if (Physics.OverlapSphereNonAlloc(point + (hitTransform.forward * -1.5f) + (hitTransform.up * -2f), 0.25f, checkColliders, RayMasks.BLOCK_FRAME) > 0)
 						{
 							if (channel.IsLocalPlayer)
 							{
@@ -1292,15 +1295,16 @@ namespace SDG.Unturned
 			if (equippedBarricadeAsset.build == EBuild.LADDER)
 			{
 				Physics.SphereCast(player.look.aim.position, 0.1f, player.look.aim.forward, out hit, equippedBarricadeAsset.range, RayMasks.LADDERS_INTERACT);
+				Transform hitTransform = hit.transform;
 
-				if (hit.transform != null)
+				if (hitTransform != null)
 				{
-					if (hit.transform.CompareTag("Logic") && hit.transform.name == "Climb")
+					if (hitTransform.CompareTag("Logic") && hitTransform.name == "Climb")
 					{
-						point = hit.transform.position;
-						angle_y = Quaternion.LookRotation(hit.transform.forward).eulerAngles.y; // Nelson 2024-08-08: Quickly patching public issue #4621. 
+						point = hitTransform.position;
+						angle_y = Quaternion.LookRotation(hitTransform.forward).eulerAngles.y; // Nelson 2024-08-08: Quickly patching public issue #4621. 
 
-						if (Physics.OverlapSphereNonAlloc(point + (hit.transform.up * 0.5f), 0.1f, checkColliders, RayMasks.BLOCK_BARRICADE) > 0)
+						if (Physics.OverlapSphereNonAlloc(point + (hitTransform.up * 0.5f), 0.1f, checkColliders, RayMasks.BLOCK_BARRICADE) > 0)
 						{
 							if (channel.IsLocalPlayer)
 							{
@@ -1310,7 +1314,7 @@ namespace SDG.Unturned
 							return false;
 						}
 
-						if (Physics.OverlapSphereNonAlloc(point + (hit.transform.up * -0.5f), 0.1f, checkColliders, RayMasks.BLOCK_BARRICADE) > 0)
+						if (Physics.OverlapSphereNonAlloc(point + (hitTransform.up * -0.5f), 0.1f, checkColliders, RayMasks.BLOCK_BARRICADE) > 0)
 						{
 							if (channel.IsLocalPlayer)
 							{
@@ -2171,17 +2175,17 @@ namespace SDG.Unturned
 
 				if (parent != null)
 				{
-					help.localPosition = parent.InverseTransformPoint(point);
-					help.localRotation = Quaternion.Euler(0, angle_y + rotate_y - parent.localRotation.eulerAngles.y, 0);
-					help.localRotation *= Quaternion.Euler(((equippedBarricadeAsset.build == EBuild.DOOR || equippedBarricadeAsset.build == EBuild.GATE || equippedBarricadeAsset.build == EBuild.SHUTTER || equippedBarricadeAsset.build == EBuild.HATCH) ? 0 : -90) + angle_x + rotate_x, 0, 0);
-					help.localRotation *= Quaternion.Euler(0, angle_z + rotate_z, 0);
+					Quaternion helpLocalRotation = Quaternion.Euler(0, angle_y + rotate_y - parent.localRotation.eulerAngles.y, 0);
+					helpLocalRotation *= Quaternion.Euler(((equippedBarricadeAsset.build == EBuild.DOOR || equippedBarricadeAsset.build == EBuild.GATE || equippedBarricadeAsset.build == EBuild.SHUTTER || equippedBarricadeAsset.build == EBuild.HATCH) ? 0 : -90) + angle_x + rotate_x, 0, 0);
+					helpLocalRotation *= Quaternion.Euler(0, angle_z + rotate_z, 0);
+					help.SetLocalPositionAndRotation(parent.InverseTransformPoint(point), helpLocalRotation);
 				}
 				else
 				{
-					help.position = point;
-					help.rotation = Quaternion.Euler(0, angle_y + rotate_y, 0);
-					help.rotation *= Quaternion.Euler(((equippedBarricadeAsset.build == EBuild.DOOR || equippedBarricadeAsset.build == EBuild.GATE || equippedBarricadeAsset.build == EBuild.SHUTTER || equippedBarricadeAsset.build == EBuild.HATCH) ? 0 : -90) + angle_x + rotate_x, 0, 0);
-					help.rotation *= Quaternion.Euler(0, angle_z + rotate_z, 0);
+					Quaternion helpRotation = Quaternion.Euler(0, angle_y + rotate_y, 0);
+					helpRotation *= Quaternion.Euler(((equippedBarricadeAsset.build == EBuild.DOOR || equippedBarricadeAsset.build == EBuild.GATE || equippedBarricadeAsset.build == EBuild.SHUTTER || equippedBarricadeAsset.build == EBuild.HATCH) ? 0 : -90) + angle_x + rotate_x, 0, 0);
+					helpRotation *= Quaternion.Euler(0, angle_z + rotate_z, 0);
+					help.SetPositionAndRotation(point, helpRotation);
 				}
 
 				if (isPower)

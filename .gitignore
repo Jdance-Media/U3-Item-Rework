@@ -33,6 +33,10 @@
 /Builds/Windows64/Bundles
 /Builds/Windows64_Headless/Bundles
 
+# Local builds and copied content. Only Shared ships with the SDK.
+/Builds/*
+!/Builds/Shared
+
 # No vanilla content is kept in here.
 # Useful for testing community-submitted content without accidentally committing to source control.
 /Builds/Shared/Sandbox/*

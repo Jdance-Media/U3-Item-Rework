@@ -875,7 +875,9 @@ namespace SDG.Unturned
 
 		private void move(float delta)
 		{
-			Vector3 horizontalDirectionToTarget = (target - transform.position).GetHorizontal();
+			Transform selfTransform = transform;
+			selfTransform.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
+			Vector3 horizontalDirectionToTarget = (target - position).GetHorizontal();
 			float horizontalDistanceToTarget = horizontalDirectionToTarget.magnitude;
 
 			bool preventMoving = isPlayingStartleAnimation && asset.ShouldPreventMoveDuringStartle;
@@ -900,13 +902,14 @@ namespace SDG.Unturned
 
 			float nearTargetSlowdown = Mathf.Clamp01(horizontalDistanceToTarget / 0.6f);
 
-			Vector3 forward = transform.forward;
+			Vector3 forward = rotation * Vector3.forward;
 			float forwardAlignment = Vector3.Dot(horizontalDirectionToTarget.normalized, forward);
 			float newSpeed = (isRunning ? asset.speedRun : asset.speedWalk) * Mathf.Max(forwardAlignment, 0.05f) * nearTargetSlowdown;
 
-			if (Time.deltaTime > 0)
+			float deltaTime = Time.deltaTime;
+			if (deltaTime > 0)
 			{
-				newSpeed = Mathf.Clamp(newSpeed, 0, horizontalDistanceToTarget / (Time.deltaTime * 2));
+				newSpeed = Mathf.Clamp(newSpeed, 0, horizontalDistanceToTarget / (deltaTime * 2));
 			}
 
 			Vector3 newVelocity = forward * newSpeed;
@@ -926,7 +929,7 @@ namespace SDG.Unturned
 			}
 			else
 			{
-				Quaternion rot = transform.rotation;
+				Quaternion rot = rotation;
 				Quaternion toTarget = Quaternion.LookRotation(horizontalDirectionToTarget);
 
 				rot = Quaternion.Slerp(rot, toTarget, 8f * delta);
@@ -935,7 +938,7 @@ namespace SDG.Unturned
 				euler.x = 0;
 				rot = Quaternion.Euler(euler);
 
-				transform.rotation = rot;
+				selfTransform.rotation = rot;
 			}
 
 			UnityEngine.Profiling.Profiler.BeginSample("CharacterController.Move");
@@ -957,10 +960,12 @@ namespace SDG.Unturned
 			{
 				if (!isUpdated)
 				{
-					if (Mathf.Abs(lastUpdatePos.x - transform.position.x) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatePos.y - transform.position.y) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatePos.z - transform.position.z) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdateAngle - transform.rotation.eulerAngles.y) > 1)
+					transform.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
+					float yEuler = rotation.eulerAngles.y;
+					if (Mathf.Abs(lastUpdatePos.x - position.x) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatePos.y - position.y) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatePos.z - position.z) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdateAngle - yEuler) > 1)
 					{
-						lastUpdatePos = transform.position;
-						lastUpdateAngle = transform.rotation.eulerAngles.y;
+						lastUpdatePos = position;
+						lastUpdateAngle = yEuler;
 
 						isUpdated = true;
 						AnimalManager.updates++;
@@ -990,7 +995,8 @@ namespace SDG.Unturned
 			}
 			else
 			{
-				if (Mathf.Abs(lastUpdatePos.x - transform.position.x) > 0.01f || Mathf.Abs(lastUpdatePos.y - transform.position.y) > 0.01f || Mathf.Abs(lastUpdatePos.z - transform.position.z) > 0.01f)
+				Vector3 position = transform.position;
+				if (Mathf.Abs(lastUpdatePos.x - position.x) > 0.01f || Mathf.Abs(lastUpdatePos.y - position.y) > 0.01f || Mathf.Abs(lastUpdatePos.z - position.z) > 0.01f)
 				{
 					if (!isMoving)
 					{
@@ -1008,7 +1014,7 @@ namespace SDG.Unturned
 					}
 					isMoving = true;
 
-					isRunning = (lastUpdatePos - transform.position).sqrMagnitude > 1; // high freq
+					isRunning = (lastUpdatePos - position).sqrMagnitude > 1; // high freq
 				}
 				else
 				{
@@ -1020,8 +1026,7 @@ namespace SDG.Unturned
 				{
 					YawSnapshotInfo info = nsb.getCurrentSnapshot();
 
-					transform.position = info.pos;
-					transform.rotation = Quaternion.Euler(0, info.yaw, 0);
+					transform.SetPositionAndRotation(info.pos, Quaternion.Euler(0, info.yaw, 0));
 				}
 #if WITH_NSB_LOGGING
 				else if(!Provider.isServer)
@@ -1143,8 +1148,9 @@ namespace SDG.Unturned
 		private double lastTick;
 		public void tick()
 		{
-			float delta = (float) (Time.timeAsDouble - lastTick);
-			lastTick = Time.timeAsDouble;
+			double time = Time.timeAsDouble;
+			float delta = (float) (time - lastTick);
+			lastTick = time;
 
 			undergroundTestTimer -= delta;
 			if (undergroundTestTimer < 0.0f)
@@ -1167,16 +1173,17 @@ namespace SDG.Unturned
 				{
 					target = currentTargetPlayer.transform.position;
 
-					float distance = MathfEx.HorizontalDistanceSquared(target, transform.position);
-					float height = Mathf.Abs(target.y - transform.position.y);
+					Vector3 position = transform.position;
+					float distance = MathfEx.HorizontalDistanceSquared(target, position);
+					float height = Mathf.Abs(target.y - position.y);
 
 					if (distance < (currentTargetPlayer.movement.getVehicle() != null ? asset.horizontalVehicleAttackRangeSquared : asset.horizontalAttackRangeSquared) && height < asset.verticalAttackRange)
 					{
-						if (Time.timeAsDouble - lastTarget > (Dedicator.IsDedicatedServer ? 0.3f : 0.1f))
+						if (time - lastTarget > (Dedicator.IsDedicatedServer ? 0.3f : 0.1f))
 						{
 							if (isAttacking)
 							{
-								if (Time.timeAsDouble - lastAttack > attackDuration * 0.5f)
+								if (time - lastAttack > attackDuration * 0.5f)
 								{
 									isAttacking = false;
 
@@ -1196,7 +1203,7 @@ namespace SDG.Unturned
 										DamagePlayerParameters damagePlayerParameters = new DamagePlayerParameters(currentTargetPlayer);
 										damagePlayerParameters.cause = EDeathCause.ANIMAL;
 										damagePlayerParameters.killer = Provider.server;
-										damagePlayerParameters.direction = (target - transform.position).normalized;
+										damagePlayerParameters.direction = (target - position).normalized;
 										damagePlayerParameters.damage = damage;
 										damagePlayerParameters.respectArmor = true;
 										DamageTool.damagePlayer(damagePlayerParameters, out kill);
@@ -1205,7 +1212,7 @@ namespace SDG.Unturned
 							}
 							else
 							{
-								if (asset.attackAnimVariantsCount > 0 && Time.timeAsDouble - lastAttack > attackInterval)
+								if (asset.attackAnimVariantsCount > 0 && time - lastAttack > attackInterval)
 								{
 									isAttacking = true;
 
@@ -1223,7 +1230,7 @@ namespace SDG.Unturned
 					}
 					else
 					{
-						lastTarget = Time.timeAsDouble;
+						lastTarget = time;
 						isAttacking = false;
 					}
 				}
@@ -1234,7 +1241,7 @@ namespace SDG.Unturned
 					updateTicking();
 				}
 
-				lastWander = Time.timeAsDouble;
+				lastWander = time;
 			}
 
 			UnityEngine.Profiling.Profiler.BeginSample("Animal.Move");

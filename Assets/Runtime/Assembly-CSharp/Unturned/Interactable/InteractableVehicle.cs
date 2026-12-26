@@ -702,6 +702,9 @@ namespace SDG.Unturned
 			get => _wheels;
 		}
 
+		internal bool hasWheelDownward;
+		internal Vector3 wheelDownward;
+
 		internal Wheel GetWheelAtIndex(int index)
 		{
 			if (_wheels != null && index >= 0 && index < _wheels.Length)
@@ -3983,9 +3986,10 @@ namespace SDG.Unturned
 				{
 					if (!needsReplicationUpdate)
 					{
-						if (Mathf.Abs(lastUpdatedPos.x - transform.position.x) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedPos.y - transform.position.y) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedPos.z - transform.position.z) > Provider.UPDATE_DISTANCE)
+						Vector3 position = transform.position;
+						if (Mathf.Abs(lastUpdatedPos.x - position.x) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedPos.y - position.y) > Provider.UPDATE_DISTANCE || Mathf.Abs(lastUpdatedPos.z - position.z) > Provider.UPDATE_DISTANCE)
 						{
-							lastUpdatedPos = transform.position;
+							lastUpdatedPos = position;
 							MarkForReplicationUpdate();
 						}
 					}
@@ -4025,6 +4029,7 @@ namespace SDG.Unturned
 						}
 
 						BeginSample("WheelUpdateModel");
+						hasWheelDownward = false;
 						foreach (Wheel wheel in _wheels)
 						{
 							if (wheel.model == null)
@@ -4221,12 +4226,14 @@ namespace SDG.Unturned
 				}
 				else
 				{
-					ReplicatedSpeed = rootRigidbody.velocity.magnitude;
-					ReplicatedForwardVelocity = transform.InverseTransformDirection(rootRigidbody.velocity).z;
+					Vector3 velocity = rootRigidbody.velocity;
+					Transform selfTransform = transform;
+					ReplicatedSpeed = velocity.magnitude;
+					ReplicatedForwardVelocity = selfTransform.InverseTransformDirection(velocity).z;
 					ReplicatedSteeringInput = 0.0f;
 					ReplicatedVelocityInput = 0.0f;
 
-					real = transform.position;
+					real = selfTransform.position;
 				}
 
 				if (isDead && !isExploded && !isUnderwater && Time.realtimeSinceStartup - lastDead > EXPLODE)
@@ -4283,6 +4290,7 @@ namespace SDG.Unturned
 				// Dedicated server only needs to update suspension state if enabled for the vehicle.
 				if (asset.replicatedWheelIndices != null)
 				{
+					hasWheelDownward = false;
 					foreach (int wheelIndex in asset.replicatedWheelIndices)
 					{
 						Wheel wheel = GetWheelAtIndex(wheelIndex);
@@ -5053,11 +5061,12 @@ namespace SDG.Unturned
 				}
 			}
 
+			Transform vehicleTransform = transform;
 			if (!Dedicator.IsDedicatedServer)
 			{
-				transform.FindAllChildrenWithName("Sirens", sirenGameObjects);
-				transform.FindAllChildrenWithName("Siren_0", sirenGameObjects_0);
-				transform.FindAllChildrenWithName("Siren_1", sirenGameObjects_1);
+				vehicleTransform.FindAllChildrenWithName("Sirens", sirenGameObjects);
+				vehicleTransform.FindAllChildrenWithName("Siren_0", sirenGameObjects_0);
+				vehicleTransform.FindAllChildrenWithName("Siren_1", sirenGameObjects_1);
 
 				foreach (GameObject siren in sirenGameObjects)
 				{
@@ -5067,7 +5076,7 @@ namespace SDG.Unturned
 				sirenMaterials = new Material[2];
 
 				List<GameObject> sirenModelGameObjects = new List<GameObject>();
-				transform.FindAllChildrenWithName("Siren_0_Model", sirenModelGameObjects);
+				vehicleTransform.FindAllChildrenWithName("Siren_0_Model", sirenModelGameObjects);
 				foreach (GameObject model in sirenModelGameObjects)
 				{
 					if (sirenMaterials[0] == null)
@@ -5084,7 +5093,7 @@ namespace SDG.Unturned
 					}
 				}
 				sirenModelGameObjects.Clear();
-				transform.FindAllChildrenWithName("Siren_1_Model", sirenModelGameObjects);
+				vehicleTransform.FindAllChildrenWithName("Siren_1_Model", sirenModelGameObjects);
 				foreach (GameObject model in sirenModelGameObjects)
 				{
 					if (sirenMaterials[1] == null)
@@ -5101,10 +5110,10 @@ namespace SDG.Unturned
 					}
 				}
 
-				_headlights = transform.Find("Headlights");
+				_headlights = vehicleTransform.Find("Headlights");
 				LightLODTool.applyLightLOD(headlights);
 
-				Transform headlightsModel = transform.FindChildRecursive("Headlights_Model");
+				Transform headlightsModel = vehicleTransform.FindChildRecursive("Headlights_Model");
 				if (headlightsModel != null)
 				{
 					Renderer headlightsRenderer = headlightsModel.GetComponent<Renderer>();
@@ -5114,10 +5123,10 @@ namespace SDG.Unturned
 					}
 				}
 
-				_taillights = transform.Find("Taillights");
+				_taillights = vehicleTransform.Find("Taillights");
 				LightLODTool.applyLightLOD(taillights);
 
-				Transform taillightsModel = transform.FindChildRecursive("Taillights_Model");
+				Transform taillightsModel = vehicleTransform.FindChildRecursive("Taillights_Model");
 				if (taillightsModel != null)
 				{
 					Renderer taillightsRenderer = taillightsModel.GetComponent<Renderer>();
@@ -5131,7 +5140,7 @@ namespace SDG.Unturned
 					tempMaterialsList.Clear();
 					for (int index = 0; index < 4; index++)
 					{
-						Transform model = transform.Find("Taillight_" + index + "_Model");
+						Transform model = vehicleTransform.Find("Taillight_" + index + "_Model");
 						if (model == null)
 						{
 							break;
@@ -5166,19 +5175,19 @@ namespace SDG.Unturned
 			_headlightsOn = false;
 			_taillightsOn = false;
 
-			waterCenterTransform = transform.Find("Water_Center");
+			waterCenterTransform = vehicleTransform.Find("Water_Center");
 
-			Transform seatsTransform = transform.Find("Seats");
+			Transform seatsTransform = vehicleTransform.Find("Seats");
 			if (seatsTransform == null)
 			{
 				Assets.ReportError(asset, "missing 'Seats' Transform");
 				seatsTransform = new GameObject("Seats").transform;
-				seatsTransform.parent = transform;
+				seatsTransform.parent = vehicleTransform;
 			}
 
-			Transform objectsTransform = transform.Find("Objects");
-			Transform turretsTransform = transform.Find("Turrets");
-			Transform trainCarsTransform = transform.Find("Train_Cars");
+			Transform objectsTransform = vehicleTransform.Find("Objects");
+			Transform turretsTransform = vehicleTransform.Find("Turrets");
+			Transform trainCarsTransform = vehicleTransform.Find("Train_Cars");
 			_passengers = new Passenger[seatsTransform.childCount];
 
 			for (int index = 0; index < passengers.Length; index++)
@@ -5271,7 +5280,7 @@ namespace SDG.Unturned
 					seatClipTransform.localPosition = Vector3.zero;
 					seatClipTransform.localRotation = Quaternion.identity;
 					seatClipTransform.localScale = Vector3.one;
-					seatClipTransform.parent = transform;
+					seatClipTransform.parent = vehicleTransform;
 
 					CapsuleCollider collider = seatClipTransform.GetOrAddComponent<CapsuleCollider>();
 					collider.center = new Vector3(0.0f, PlayerMovement.HEIGHT_STAND * 0.5f, 0.0f);
@@ -5298,36 +5307,37 @@ namespace SDG.Unturned
 
 			InitializeWheels();
 
-			buoyancy = transform.Find("Buoyancy");
+			buoyancy = vehicleTransform.Find("Buoyancy");
 			if (buoyancy != null)
 			{
 				for (int index = 0; index < buoyancy.childCount; index++)
 				{
 					Transform pontoon = buoyancy.GetChild(index);
-					pontoon.gameObject.AddComponent<Buoyancy>().density = buoyancy.childCount * 500;
+					Buoyancy buoyancyComponent = pontoon.gameObject.AddComponent<Buoyancy>();
+					buoyancyComponent.density = buoyancy.childCount * 500;
 
 					if (asset.engine == EEngine.BLIMP)
 					{
-						pontoon.GetComponent<Buoyancy>().overrideSurfaceElevation = Level.info.configData.Blimp_Altitude;
+						buoyancyComponent.overrideSurfaceElevation = Level.info.configData.Blimp_Altitude;
 					}
 				}
 			}
 
-			hook = transform.Find("Hook");
+			hook = vehicleTransform.Find("Hook");
 			hooked = new List<HookInfo>();
 
 			if (!Dedicator.IsDedicatedServer)
 			{
-				steeringWheelModelTransform = transform.Find("Objects/Steer");
+				steeringWheelModelTransform = objectsTransform.Find("Steer");
 				if (steeringWheelModelTransform != null)
 				{
 					steeringWheelRestLocalRotation = steeringWheelModelTransform.localRotation;
 				}
 
-				pedalLeft = transform.Find("Objects").Find("Pedal_Left");
-				pedalRight = transform.Find("Objects").Find("Pedal_Right");
+				pedalLeft = objectsTransform.Find("Pedal_Left");
+				pedalRight = objectsTransform.Find("Pedal_Right");
 
-				Transform rotorsTransform = transform.Find("Rotors");
+				Transform rotorsTransform = vehicleTransform.Find("Rotors");
 				if (rotorsTransform != null)
 				{
 					propellerModels = new PropellerModel[rotorsTransform.childCount];
@@ -5374,7 +5384,7 @@ namespace SDG.Unturned
 					}
 				}
 
-				Transform exhaustTransform = transform.Find("Exhaust");
+				Transform exhaustTransform = vehicleTransform.Find("Exhaust");
 				if (exhaustTransform != null)
 				{
 					exhaustGameObject = exhaustTransform.gameObject;
@@ -5390,7 +5400,7 @@ namespace SDG.Unturned
 					isExhaustRateOverTimeZero = true;
 				}
 
-				frontModelTransform = transform.Find("Objects/Front");
+				frontModelTransform = vehicleTransform.Find("Objects/Front");
 				if (frontModelTransform != null)
 				{
 					frontModelRestLocalRotation = frontModelTransform.localRotation;
@@ -5470,7 +5480,7 @@ namespace SDG.Unturned
 			}
 
 			decayLastUpdateTime = Time.time;
-			decayLastUpdatePosition = transform.position;
+			decayLastUpdatePosition = vehicleTransform.position;
 		}
 
 		private void Awake()
@@ -5817,13 +5827,14 @@ namespace SDG.Unturned
 			if (asset.wheelConfiguration != null && asset.wheelConfiguration.Length > 0)
 			{
 				List<Wheel> pendingWheels = new List<Wheel>(asset.wheelConfiguration.Length);
+				Transform vehicleTransform = transform;
 
 				foreach (VehicleWheelConfiguration configuration in asset.wheelConfiguration)
 				{
 					WheelCollider wheelCollider = null;
 					if (!string.IsNullOrEmpty(configuration.wheelColliderPath))
 					{
-						Transform wheelColliderTransform = transform.Find(configuration.wheelColliderPath);
+						Transform wheelColliderTransform = vehicleTransform.Find(configuration.wheelColliderPath);
 						if (wheelColliderTransform == null)
 						{
 							Assets.ReportError(asset, $"missing wheel collider transform at path \"{configuration.wheelColliderPath}\"");
@@ -5848,7 +5859,7 @@ namespace SDG.Unturned
 					Transform modelTransform = null;
 					if (!string.IsNullOrEmpty(configuration.modelPath))
 					{
-						modelTransform = transform.Find(configuration.modelPath);
+						modelTransform = vehicleTransform.Find(configuration.modelPath);
 						if (modelTransform == null)
 						{
 							Assets.ReportError(asset, $"missing wheel model transform at path \"{configuration.modelPath}\"");

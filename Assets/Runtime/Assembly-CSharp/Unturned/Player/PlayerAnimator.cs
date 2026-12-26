@@ -1272,6 +1272,7 @@ namespace SDG.Unturned
 		{
 			if (channel.IsLocalPlayer)
 			{
+				float deltaTime = Time.deltaTime;
 				if (!PlayerUI.window.showCursor)
 				{
 					if (!player.look.IsControllingFreecam)
@@ -1402,8 +1403,8 @@ namespace SDG.Unturned
 					updateHuman((HumanAnimator) thirdAnimator);
 				}
 
-				blendedViewmodelSwayMultiplier = Mathf.Lerp(blendedViewmodelSwayMultiplier, viewmodelSwayMultiplier, 16 * Time.deltaTime);
-				blendedViewmodelOffsetPreferenceMultiplier = Mathf.Lerp(blendedViewmodelOffsetPreferenceMultiplier, viewmodelOffsetPreferenceMultiplier, 16 * Time.deltaTime);
+				blendedViewmodelSwayMultiplier = Mathf.Lerp(blendedViewmodelSwayMultiplier, viewmodelSwayMultiplier, 16 * deltaTime);
+				blendedViewmodelOffsetPreferenceMultiplier = Mathf.Lerp(blendedViewmodelOffsetPreferenceMultiplier, viewmodelOffsetPreferenceMultiplier, 16 * deltaTime);
 
 				float bobScaleOption = (Provider.modeConfigData?.Gameplay?.Disable_Motion_Sickness_Options ?? false) ? 1.0f : OptionsSettings.viewmodelBobScale;
 
@@ -1426,11 +1427,11 @@ namespace SDG.Unturned
 				{
 					viewmodelMovementOffset.targetPosition = Vector2.zero;
 				}
-				viewmodelMovementOffset.Update(Time.deltaTime);
+				viewmodelMovementOffset.Update(deltaTime);
 
-				blendedViewmodelCameraLocalPositionOffset = Vector3.Lerp(blendedViewmodelCameraLocalPositionOffset, viewmodelCameraLocalPositionOffset - recoilViewmodelCameraOffset.currentPosition * misalignmentScale - bayonetViewmodelCameraOffset, 16 * Time.deltaTime);
-				recoilViewmodelCameraOffset.Update(Time.deltaTime);
-				bayonetViewmodelCameraOffset = Vector3.Lerp(bayonetViewmodelCameraOffset, Vector3.zero, 16 * Time.deltaTime);
+				blendedViewmodelCameraLocalPositionOffset = Vector3.Lerp(blendedViewmodelCameraLocalPositionOffset, viewmodelCameraLocalPositionOffset - recoilViewmodelCameraOffset.currentPosition * misalignmentScale - bayonetViewmodelCameraOffset, 16 * deltaTime);
+				recoilViewmodelCameraOffset.Update(deltaTime);
+				bayonetViewmodelCameraOffset = Vector3.Lerp(bayonetViewmodelCameraOffset, Vector3.zero, 16 * deltaTime);
 
 				desiredViewmodelCameraLocalPosition.x = -viewmodelMovementOffset.currentPosition.y - blendedViewmodelCameraLocalPositionOffset.y;
 				desiredViewmodelCameraLocalPosition.y = viewmodelMovementOffset.currentPosition.x + blendedViewmodelCameraLocalPositionOffset.x;
@@ -1442,9 +1443,9 @@ namespace SDG.Unturned
 
 				if (player.stance.stance == EPlayerStance.DRIVING)
 				{
-					viewmodelCameraLocalPosition.x = Mathf.Lerp(viewmodelCameraLocalPosition.x, -drivingViewmodelCameraLocalPositionOffset.y - 0.65f - (Mathf.Abs(player.look.yaw) / 90f * 0.25f), 8 * Time.deltaTime);
-					viewmodelCameraLocalPosition.y = Mathf.Lerp(viewmodelCameraLocalPosition.y, drivingViewmodelCameraLocalPositionOffset.x + ((channel.owner.IsLeftHanded ? -1 : 1) * player.movement.getVehicle().AnimatedSteeringAngle * -0.01f), 8 * Time.deltaTime);
-					viewmodelCameraLocalPosition.z = Mathf.Lerp(viewmodelCameraLocalPosition.z, drivingViewmodelCameraLocalPositionOffset.z - 0.25f, 8 * Time.deltaTime);
+					viewmodelCameraLocalPosition.x = Mathf.Lerp(viewmodelCameraLocalPosition.x, -drivingViewmodelCameraLocalPositionOffset.y - 0.65f - (Mathf.Abs(player.look.yaw) / 90f * 0.25f), 8 * deltaTime);
+					viewmodelCameraLocalPosition.y = Mathf.Lerp(viewmodelCameraLocalPosition.y, drivingViewmodelCameraLocalPositionOffset.x + ((channel.owner.IsLeftHanded ? -1 : 1) * player.movement.getVehicle().AnimatedSteeringAngle * -0.01f), 8 * deltaTime);
+					viewmodelCameraLocalPosition.z = Mathf.Lerp(viewmodelCameraLocalPosition.z, drivingViewmodelCameraLocalPositionOffset.z - 0.25f, 8 * deltaTime);
 				}
 				else
 				{
@@ -1471,17 +1472,17 @@ namespace SDG.Unturned
 				{
 					viewmodelCameraMovementLocalRotation.targetPosition.x -= 5.0f * misalignmentScale * jumpLandScale;
 				}
-				viewmodelCameraMovementLocalRotation.Update(Time.deltaTime);
+				viewmodelCameraMovementLocalRotation.Update(deltaTime);
 
-				landedSpring.Update(Time.deltaTime);
-				landedSpring.targetPosition = Mathf.Lerp(landedSpring.targetPosition, 0.0f, landedSpringRecoverySpeed * Time.deltaTime);
+				landedSpring.Update(deltaTime);
+				landedSpring.targetPosition = Mathf.Lerp(landedSpring.targetPosition, 0.0f, landedSpringRecoverySpeed * deltaTime);
 
 				viewmodelCameraLocalRotation.x = viewmodelCameraMovementLocalRotation.currentPosition.x + landedSpring.currentPosition * misalignmentScale * jumpLandScale;
 				viewmodelCameraLocalRotation.y = 0.0f;
 				viewmodelCameraLocalRotation.z = viewmodelCameraMovementLocalRotation.currentPosition.y;
 
 				viewmodelCameraLocalRotation += recoilViewmodelCameraRotation.currentPosition * misalignmentScale;
-				recoilViewmodelCameraRotation.Update(Time.deltaTime);
+				recoilViewmodelCameraRotation.Update(deltaTime);
 
 				float deltaPitchInput = Mathf.DeltaAngle(player.look.pitch, lastFramePitchInput);
 				lastFramePitchInput = player.look.pitch;
@@ -1489,7 +1490,7 @@ namespace SDG.Unturned
 				lastFrameYawInput = player.look.yaw;
 
 				// Rolling works well because it does not interfere with aiming.
-				rotationInputViewmodelRoll.Update(Time.deltaTime);
+				rotationInputViewmodelRoll.Update(deltaTime);
 				rotationInputViewmodelRoll.currentPosition.x += deltaPitchInput * -0.03f * viewmodelSwayMultiplier * bobScaleOption * misalignmentScale;
 				rotationInputViewmodelRoll.currentPosition.y += deltaYawInput * -0.015f * viewmodelSwayMultiplier * bobScaleOption * misalignmentScale;
 				rotationInputViewmodelRoll.currentPosition.z += deltaYawInput * -0.05f * bobScaleOption	* misalignmentScale;
@@ -1498,7 +1499,7 @@ namespace SDG.Unturned
 
 				viewmodelCameraLocalRotation += rotationInputViewmodelRoll.currentPosition;
 
-				viewmodelItemInertiaRotation.Update(Time.deltaTime);
+				viewmodelItemInertiaRotation.Update(deltaTime);
 
 				if (player.look.perspective == EPlayerPerspective.FIRST && player.equipment.firstModel != null && (player.equipment.asset?.shouldProcedurallyAnimateInertia ?? false))
 				{
@@ -1524,16 +1525,16 @@ namespace SDG.Unturned
 				viewmodelItemInertiaRotation.currentPosition = MathfEx.Clamp(viewmodelItemInertiaRotation.currentPosition, -5.0f, 5.0f);
 				viewmodelCameraLocalRotation += viewmodelItemInertiaRotation.currentPosition * aimingInertaMultiplier;
 
-				viewmodelSmoothedExplosionLocalRotation = Quaternion.Lerp(viewmodelSmoothedExplosionLocalRotation, viewmodelTargetExplosionLocalRotation.currentRotation, viewmodelExplosionSmoothingSpeed * Time.deltaTime);
-				viewmodelTargetExplosionLocalRotation.Update(Time.deltaTime);
+				viewmodelSmoothedExplosionLocalRotation = Quaternion.Lerp(viewmodelSmoothedExplosionLocalRotation, viewmodelTargetExplosionLocalRotation.currentRotation, viewmodelExplosionSmoothingSpeed * deltaTime);
+				viewmodelTargetExplosionLocalRotation.Update(deltaTime);
 
 				if (player.stance.stance == EPlayerStance.DRIVING)
 				{
-					viewmodelCameraTransform.localRotation = Quaternion.Lerp(viewmodelCameraTransform.localRotation, Quaternion.Euler(player.look.yaw * 60f / MainCamera.instance.fieldOfView * (channel.owner.IsLeftHanded ? 1 : -1), (player.look.pitch - 90) * 60f / MainCamera.instance.fieldOfView, 90 + (player.movement.getVehicle().AnimatedSteeringAngle * (channel.owner.IsLeftHanded ? -1 : 1))), 8 * Time.deltaTime);
+					viewmodelCameraTransform.localRotation = Quaternion.Lerp(viewmodelCameraTransform.localRotation, Quaternion.Euler(player.look.yaw * 60f / MainCamera.instance.fieldOfView * (channel.owner.IsLeftHanded ? 1 : -1), (player.look.pitch - 90) * 60f / MainCamera.instance.fieldOfView, 90 + (player.movement.getVehicle().AnimatedSteeringAngle * (channel.owner.IsLeftHanded ? -1 : 1))), 8 * deltaTime);
 				}
 				else if (player.stance.stance == EPlayerStance.CLIMB)
 				{
-					viewmodelCameraTransform.localRotation = Quaternion.Lerp(viewmodelCameraTransform.localRotation, Quaternion.Euler(0, (player.look.pitch - 90) * 60f / MainCamera.instance.fieldOfView, 90), 8 * Time.deltaTime);
+					viewmodelCameraTransform.localRotation = Quaternion.Lerp(viewmodelCameraTransform.localRotation, Quaternion.Euler(0, (player.look.pitch - 90) * 60f / MainCamera.instance.fieldOfView, 90), 8 * deltaTime);
 				}
 				else
 				{
@@ -1546,7 +1547,7 @@ namespace SDG.Unturned
 				}
 				else
 				{
-					player.first.transform.localRotation = Quaternion.Lerp(player.first.transform.localRotation, Quaternion.Euler(0, 0, lean * HumanAnimator.LEAN), 4.0f * Time.deltaTime);
+					player.first.transform.localRotation = Quaternion.Lerp(player.first.transform.localRotation, Quaternion.Euler(0, 0, lean * HumanAnimator.LEAN), 4.0f * deltaTime);
 				}
 
 				viewmodelCamera.fieldOfView = Mathf.Lerp(viewmodelOffsetPreferenceUseScope ? Provider.preferenceData.Viewmodel.Field_Of_View_Aim_Scope
@@ -1554,14 +1555,14 @@ namespace SDG.Unturned
 
 				if (Provider.modeConfigData.Gameplay.Allow_Shoulder_Camera)
 				{
-					_shoulder = Mathf.Lerp(shoulder, side ? -1 : 1, 8 * Time.deltaTime);
+					_shoulder = Mathf.Lerp(shoulder, side ? -1 : 1, 8 * deltaTime);
 				}
 				else
 				{
 					_shoulder = 0;
 				}
 
-				_shoulder2 = Mathf.Lerp(shoulder2, -lean, 8 * Time.deltaTime);
+				_shoulder2 = Mathf.Lerp(shoulder2, -lean, 8 * deltaTime);
 			}
 			else
 			{

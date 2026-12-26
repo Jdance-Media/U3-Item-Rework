@@ -1232,12 +1232,13 @@ namespace SDG.Unturned
 				}
 
 				float targetEyeHeight = heightLook;
-				eyes = Mathf.Lerp(eyes, targetEyeHeight, 4 * Time.deltaTime);
+				float deltaTime = Time.deltaTime;
+				eyes = Mathf.Lerp(eyes, targetEyeHeight, 4 * deltaTime);
 				if (player.movement.controller != null)
 				{
 					float minHeight = NEAR_CLIP_SWEEP_RADIUS + 0.005f;
 					float maxHeight = player.movement.controller.height - NEAR_CLIP_SWEEP_RADIUS - 0.005f;
-					thirdPersonEyeHeight = Mathf.Lerp(thirdPersonEyeHeight, Mathf.Clamp(targetEyeHeight, minHeight, maxHeight), 4 * Time.deltaTime);
+					thirdPersonEyeHeight = Mathf.Lerp(thirdPersonEyeHeight, Mathf.Clamp(targetEyeHeight, minHeight, maxHeight), 4 * deltaTime);
 				}
 
 				UnityEngine.Profiling.Profiler.EndSample();
@@ -1342,7 +1343,7 @@ namespace SDG.Unturned
 
 					if (isSmoothing)
 					{
-						mainCamera.fieldOfView = Mathf.Lerp(mainCamera.fieldOfView, freecamVerticalFieldOfView, 4.0f * Time.deltaTime);
+						mainCamera.fieldOfView = Mathf.Lerp(mainCamera.fieldOfView, freecamVerticalFieldOfView, 4.0f * deltaTime);
 					}
 					else
 					{
@@ -1584,20 +1585,20 @@ namespace SDG.Unturned
 				UnityEngine.Profiling.Profiler.EndSample();
 				UnityEngine.Profiling.Profiler.BeginSample("Angle");
 
-				float newRecoil_X = Mathf.Lerp(recoil_x, 0, 4 * Time.deltaTime);
+				float newRecoil_X = Mathf.Lerp(recoil_x, 0, 4 * deltaTime);
 				float recoilDelta_X = newRecoil_X - recoil_x;
 				recoil_x = newRecoil_X;
 
-				float newRecoil_Y = Mathf.Lerp(recoil_y, 0, 4 * Time.deltaTime);
+				float newRecoil_Y = Mathf.Lerp(recoil_y, 0, 4 * deltaTime);
 				float recoilDelta_Y = newRecoil_Y - recoil_y;
 				recoil_y = newRecoil_Y;
 
 				_yaw += recoilDelta_X;
 				_pitch -= recoilDelta_Y;
 
-				flinchLocalRotation = Quaternion.Lerp(flinchLocalRotation, Quaternion.identity, 4 * Time.deltaTime);
-				smoothedExplosionLocalRotation = Quaternion.Lerp(smoothedExplosionLocalRotation, targetExplosionLocalRotation.currentRotation, explosionSmoothingSpeed * Time.deltaTime);
-				targetExplosionLocalRotation.Update(Time.deltaTime);
+				flinchLocalRotation = Quaternion.Lerp(flinchLocalRotation, Quaternion.identity, 4 * deltaTime);
+				smoothedExplosionLocalRotation = Quaternion.Lerp(smoothedExplosionLocalRotation, targetExplosionLocalRotation.currentRotation, explosionSmoothingSpeed * deltaTime);
+				targetExplosionLocalRotation.Update(deltaTime);
 
 				clampPitch();
 				clampYaw();
@@ -1611,14 +1612,16 @@ namespace SDG.Unturned
 					_orbitPitch = -90;
 				}
 
-				_characterYaw = Mathf.Lerp(_characterYaw, characterYaw + 180, 4 * Time.deltaTime);
-				characterCamera.transform.rotation = Quaternion.Euler(20, _characterYaw, 0);
-				characterCamera.transform.position = player.character.position - (characterCamera.transform.forward * 3.5f) + (Vector3.up * characterHeight);
+				_characterYaw = Mathf.Lerp(_characterYaw, characterYaw + 180, 4 * deltaTime);
+				Transform characterCameraTransform = characterCamera.transform;
+				characterCameraTransform.rotation = Quaternion.Euler(20, _characterYaw, 0);
+				characterCameraTransform.position = player.character.position - (characterCameraTransform.forward * 3.5f) + (Vector3.up * characterHeight);
 
+				Transform mainCameraTransform = mainCamera.transform;
 				if (player.life.isDead)
 				{
-					killcam += -16 * Time.deltaTime;
-					mainCamera.transform.rotation = Quaternion.Lerp(mainCamera.transform.rotation, Quaternion.Euler(32, killcam, 0), 2 * Time.deltaTime);
+					killcam += -16 * deltaTime;
+					mainCameraTransform.rotation = Quaternion.Lerp(mainCameraTransform.rotation, Quaternion.Euler(32, killcam, 0), 2 * deltaTime);
 				}
 				else
 				{
@@ -1626,32 +1629,32 @@ namespace SDG.Unturned
 					{
 						if (GetCurrentVehicleThirdPersonCameraMode() == EVehicleThirdPersonCameraMode.RotationDetached)
 						{
-							mainCamera.transform.rotation = Quaternion.Euler(orbitPitch, orbitYaw, 0);
+							mainCameraTransform.rotation = Quaternion.Euler(orbitPitch, orbitYaw, 0);
 						}
 						else
 						{
-							mainCamera.transform.localRotation = Quaternion.Euler(orbitPitch, orbitYaw, 0);
+							mainCameraTransform.localRotation = Quaternion.Euler(orbitPitch, orbitYaw, 0);
 						}
 					}
 					else if (player.stance.stance == EPlayerStance.DRIVING)
 					{
-						mainCamera.transform.localRotation = Quaternion.Euler(pitch - 90, yaw / 10f, 0);
-						mainCamera.transform.Rotate(transform.up, yaw, Space.World);
+						mainCameraTransform.localRotation = Quaternion.Euler(pitch - 90, yaw / 10f, 0);
+						mainCameraTransform.Rotate(transform.up, yaw, Space.World);
 					}
 					else if (player.stance.stance == EPlayerStance.SITTING)
 					{
-						mainCamera.transform.localRotation = Quaternion.Euler(pitch - 90 + player.animator.scopeSway.x, player.animator.scopeSway.y, 0);
-						mainCamera.transform.Rotate(transform.up, yaw, Space.World);
+						mainCameraTransform.localRotation = Quaternion.Euler(pitch - 90 + player.animator.scopeSway.x, player.animator.scopeSway.y, 0);
+						mainCameraTransform.Rotate(transform.up, yaw, Space.World);
 					}
 					else
 					{
 						if (perspective == EPlayerPerspective.FIRST)
 						{
-							mainCamera.transform.localRotation = smoothedExplosionLocalRotation * flinchLocalRotation * Quaternion.Euler(pitch - 90 + player.animator.scopeSway.x, player.animator.scopeSway.y, 0.0f);
+							mainCameraTransform.localRotation = smoothedExplosionLocalRotation * flinchLocalRotation * Quaternion.Euler(pitch - 90 + player.animator.scopeSway.x, player.animator.scopeSway.y, 0.0f);
 						}
 						else
 						{
-							mainCamera.transform.localRotation = smoothedExplosionLocalRotation * flinchLocalRotation * Quaternion.Euler(pitch - 90 + player.animator.scopeSway.x, (player.animator.shoulder * -5f) + player.animator.scopeSway.y, 0);
+							mainCameraTransform.localRotation = smoothedExplosionLocalRotation * flinchLocalRotation * Quaternion.Euler(pitch - 90 + player.animator.scopeSway.x, (player.animator.shoulder * -5f) + player.animator.scopeSway.y, 0);
 						}
 
 						transform.localRotation = Quaternion.Euler(0, yaw, 0);
@@ -1667,24 +1670,24 @@ namespace SDG.Unturned
 							Quaternion focusRotation = Quaternion.LookRotation(focusDirection);
 							if (isSmoothing)
 							{
-								smoothRotation = Quaternion.Lerp(smoothRotation, focusRotation, 4 * Time.deltaTime);
-								mainCamera.transform.rotation = smoothRotation;
+								smoothRotation = Quaternion.Lerp(smoothRotation, focusRotation, 4 * deltaTime);
+								mainCameraTransform.rotation = smoothRotation;
 							}
 							else
 							{
-								mainCamera.transform.rotation = focusRotation;
+								mainCameraTransform.rotation = focusRotation;
 							}
 						}
 						else
 						{
 							if (isSmoothing)
 							{
-								smoothRotation = Quaternion.Lerp(smoothRotation, Quaternion.Euler(orbitPitch, orbitYaw, 0), 4 * Time.deltaTime);
-								mainCamera.transform.rotation = smoothRotation;
+								smoothRotation = Quaternion.Lerp(smoothRotation, Quaternion.Euler(orbitPitch, orbitYaw, 0), 4 * deltaTime);
+								mainCameraTransform.rotation = smoothRotation;
 							}
 							else
 							{
-								mainCamera.transform.rotation = Quaternion.Euler(orbitPitch, orbitYaw, 0);
+								mainCameraTransform.rotation = Quaternion.Euler(orbitPitch, orbitYaw, 0);
 							}
 						}
 					}
@@ -1696,9 +1699,9 @@ namespace SDG.Unturned
 				if (player.life.isDead)
 				{
 					Vector3 origin = player.first.position + Vector3.up;
-					Vector3 direction = -mainCamera.transform.forward;
+					Vector3 direction = -mainCameraTransform.forward;
 					float length = 4.0f;
-					mainCamera.transform.position = sphereCastCamera(origin, direction, length, RayMasks.BLOCK_KILLCAM);
+					mainCameraTransform.position = sphereCastCamera(origin, direction, length, RayMasks.BLOCK_KILLCAM);
 				}
 				else
 				{
@@ -1706,24 +1709,24 @@ namespace SDG.Unturned
 					{
 						if (isLocking || isFocusing)
 						{
-							mainCamera.transform.position = lockPosition + orbitPosition;
+							mainCameraTransform.position = lockPosition + orbitPosition;
 						}
 						else if (IsControllingFreecam || isTracking)
 						{
 							if (isSmoothing)
 							{
-								smoothPosition = Vector3.Lerp(smoothPosition, orbitPosition, 4 * Time.deltaTime);
-								mainCamera.transform.position = player.first.position + smoothPosition;
+								smoothPosition = Vector3.Lerp(smoothPosition, orbitPosition, 4 * deltaTime);
+								mainCameraTransform.position = player.first.position + smoothPosition;
 							}
 							else
 							{
-								mainCamera.transform.position = player.first.position + orbitPosition;
+								mainCameraTransform.position = player.first.position + orbitPosition;
 							}
 						}
 					}
 					else if ((player.stance.stance == EPlayerStance.DRIVING || player.stance.stance == EPlayerStance.SITTING) && perspective == EPlayerPerspective.THIRD)
 					{
-						Vector3 origin = player.first.transform.position + (Vector3.up * eyes);
+						Vector3 origin = player.first.position + (Vector3.up * eyes);
 						Transform cameraFocusTransform = player.movement.getVehicle().transform.Find("Camera_Focus");
 						if (cameraFocusTransform != null)
 						{
@@ -1744,20 +1747,20 @@ namespace SDG.Unturned
 						}
 
 						float dist = player.movement.getVehicle().asset.camFollowDistance + speedForCameraDistance * 0.1f;
-						Vector3 direction = -mainCamera.transform.forward;
+						Vector3 direction = -mainCameraTransform.forward;
 
-						mainCamera.transform.position = sphereCastCamera(origin, direction, dist, RayMasks.BLOCK_VEHICLECAM);
+						mainCameraTransform.position = sphereCastCamera(origin, direction, dist, RayMasks.BLOCK_VEHICLECAM);
 					}
 					else if (player.stance.stance == EPlayerStance.DRIVING)
 					{
 						float verticalOffset = player.movement.getVehicle().asset.camDriverOffset + player.movement.getVehicle().asset.camPassengerOffset;
 						if (yaw > 0)
 						{
-							mainCamera.transform.localPosition = Vector3.Lerp(mainCamera.transform.localPosition, (Vector3.up * (heightLook + verticalOffset)) - (Vector3.left * yaw / 360f), 4 * Time.deltaTime);
+							mainCameraTransform.localPosition = Vector3.Lerp(mainCameraTransform.localPosition, (Vector3.up * (heightLook + verticalOffset)) - (Vector3.left * yaw / 360f), 4 * deltaTime);
 						}
 						else
 						{
-							mainCamera.transform.localPosition = Vector3.Lerp(mainCamera.transform.localPosition, (Vector3.up * (heightLook + verticalOffset)) - (Vector3.left * yaw / 240f), 4 * Time.deltaTime);
+							mainCameraTransform.localPosition = Vector3.Lerp(mainCameraTransform.localPosition, (Vector3.up * (heightLook + verticalOffset)) - (Vector3.left * yaw / 240f), 4 * deltaTime);
 						}
 					}
 					else
@@ -1789,28 +1792,28 @@ namespace SDG.Unturned
 								}
 							}
 
-							mainCamera.transform.localPosition = new Vector3(0, eyes + verticalOffset, 0);
+							mainCameraTransform.localPosition = new Vector3(0, eyes + verticalOffset, 0);
 						}
 						else
 						{
 							Vector3 direction;
 							if (Provider.modeConfigData.Gameplay.Allow_Shoulder_Camera)
 							{
-								direction = (mainCamera.transform.forward * -1.5f) + (mainCamera.transform.up * 0.25f) + (mainCamera.transform.right * player.animator.shoulder * 1f);
+								direction = (mainCameraTransform.forward * -1.5f) + (mainCameraTransform.up * 0.25f) + (mainCameraTransform.right * player.animator.shoulder * 1f);
 							}
 							else
 							{
-								direction = (mainCamera.transform.forward * -1.5f) + (mainCamera.transform.up * 0.5f) + (mainCamera.transform.right * player.animator.shoulder2 * 0.5f);
+								direction = (mainCameraTransform.forward * -1.5f) + (mainCameraTransform.up * 0.5f) + (mainCameraTransform.right * player.animator.shoulder2 * 0.5f);
 							}
 							direction.Normalize();
 
 							Vector3 origin = player.first.position + new Vector3(0.0f, thirdPersonEyeHeight, 0.0f);
 							float length = 2.0f;
-							mainCamera.transform.position = sphereCastCamera(origin, direction, length, RayMasks.BLOCK_PLAYERCAM);
+							mainCameraTransform.position = sphereCastCamera(origin, direction, length, RayMasks.BLOCK_PLAYERCAM);
 						}
 					}
 
-					characterHeight = Mathf.Lerp(characterHeight, heightCamera, 4 * Time.deltaTime);
+					characterHeight = Mathf.Lerp(characterHeight, heightCamera, 4 * deltaTime);
 				}
 
 				UnityEngine.Profiling.Profiler.EndSample();
@@ -1818,17 +1821,17 @@ namespace SDG.Unturned
 
 				if (player.movement.getVehicle() != null && player.movement.getVehicle().asset.engine == EEngine.PLANE && player.movement.getVehicle().AnimatedForwardVelocity > 16)
 				{
-					LevelLighting.UpdateForViewer(mainCamera.transform.position, Mathf.Lerp(0, 1.0f, (player.movement.getVehicle().AnimatedForwardVelocity - 16) / 8.0f), Time.deltaTime);
+					LevelLighting.UpdateForViewer(mainCameraTransform.position, Mathf.Lerp(0, 1.0f, (player.movement.getVehicle().AnimatedForwardVelocity - 16) / 8.0f), deltaTime);
 				}
 				else if (player.movement.getVehicle() != null && (player.movement.getVehicle().asset.engine == EEngine.HELICOPTER || player.movement.getVehicle().asset.engine == EEngine.BLIMP) && player.movement.getVehicle().AnimatedForwardVelocity > 4)
 				{
-					LevelLighting.UpdateForViewer(mainCamera.transform.position, Mathf.Lerp(0, 1.0f, (player.movement.getVehicle().AnimatedForwardVelocity - 8) / 8.0f), Time.deltaTime);
+					LevelLighting.UpdateForViewer(mainCameraTransform.position, Mathf.Lerp(0, 1.0f, (player.movement.getVehicle().AnimatedForwardVelocity - 8) / 8.0f), deltaTime);
 				}
 				else
 				{
-					LevelLighting.UpdateForViewer(mainCamera.transform.position, 0.0f, Time.deltaTime);
+					LevelLighting.UpdateForViewer(mainCameraTransform.position, 0.0f, deltaTime);
 				}
-				player.animator.viewmodelParentTransform.rotation = mainCamera.transform.rotation;
+				player.animator.viewmodelParentTransform.rotation = mainCameraTransform.rotation;
 
 				UnityEngine.Profiling.Profiler.EndSample();
 				UnityEngine.Profiling.Profiler.BeginSample("Scope");
@@ -1859,8 +1862,7 @@ namespace SDG.Unturned
 					{
 						if (player.movement.getVehicle().passengers[player.movement.getSeat()].turret.useAimCamera)
 						{
-							mainCamera.transform.position = seat.turretAim.position;
-							mainCamera.transform.rotation = seat.turretAim.rotation;
+							mainCameraTransform.SetPositionAndRotation(seat.turretAim.position, seat.turretAim.rotation);
 						}
 					}
 				}
@@ -1874,7 +1876,7 @@ namespace SDG.Unturned
 						Framework.Foliage.FoliageSystem.isFocused = true;
 
 						RaycastHit focus;
-						if (Physics.Raycast(MainCamera.instance.transform.position, MainCamera.instance.transform.forward, out focus, Framework.Foliage.FoliageSettings.focusDistance, RayMasks.FOLIAGE_FOCUS))
+						if (Physics.Raycast(mainCameraTransform.position, mainCameraTransform.forward, out focus, Framework.Foliage.FoliageSettings.focusDistance, RayMasks.FOLIAGE_FOCUS))
 						{
 							Framework.Foliage.FoliageSystem.focusPosition = focus.point;
 

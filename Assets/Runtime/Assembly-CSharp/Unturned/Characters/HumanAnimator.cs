@@ -53,13 +53,14 @@ namespace SDG.Unturned
 			if (animate)
 			{
 				UnityEngine.Profiling.Profiler.BeginSample("Animate");
-				skull.Rotate(0, -spine.localRotation.eulerAngles.x + (_pitch * 0.5f), 0);
+				float spinePitch = spine.localRotation.eulerAngles.x;
+				skull.Rotate(0, -spinePitch + (_pitch * 0.5f), 0);
 
 				leftShoulder.parent = spine;
 				rightShoulder.parent = spine;
 				spineHook.parent = spine;
 
-				skull.Rotate(0, spine.localRotation.eulerAngles.x - (_pitch * 0.5f), 0);
+				skull.Rotate(0, spinePitch - (_pitch * 0.5f), 0);
 				UnityEngine.Profiling.Profiler.EndSample();
 			}
 		}
@@ -67,9 +68,10 @@ namespace SDG.Unturned
 		private void LateUpdate()
 		{
 			UnityEngine.Profiling.Profiler.BeginSample("Lerp");
-			_lean = Mathf.LerpAngle(_lean, Mathf.Clamp(lean, -1.0f, 1.0f), 4 * Time.deltaTime);
-			_pitch = Mathf.LerpAngle(_pitch, Mathf.Clamp(pitch, 1.0f, 179.0f) - 90.0f, 8 * Time.deltaTime);
-			_offset = Mathf.Lerp(_offset, offset, 4 * Time.deltaTime);
+			float deltaTime = Time.deltaTime;
+			_lean = Mathf.LerpAngle(_lean, Mathf.Clamp(lean, -1.0f, 1.0f), 4 * deltaTime);
+			_pitch = Mathf.LerpAngle(_pitch, Mathf.Clamp(pitch, 1.0f, 179.0f) - 90.0f, 8 * deltaTime);
+			_offset = Mathf.Lerp(_offset, offset, 4 * deltaTime);
 			UnityEngine.Profiling.Profiler.EndSample();
 
 			UnityEngine.Profiling.Profiler.BeginSample("Apply");

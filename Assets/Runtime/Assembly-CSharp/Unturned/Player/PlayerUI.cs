@@ -1512,6 +1512,8 @@ namespace SDG.Unturned
 			Camera camera = MainCamera.instance;
 
 			bool areSpecStatsVisible = Player.LocalPlayer.look.areSpecStatsVisible;
+			bool hasCameraPosition = false;
+			Vector3 cameraPosition = Vector3.zero;
 
 			for (int index = 0; index < groupUI.groups.Count; index++)
 			{
@@ -1553,13 +1555,20 @@ namespace SDG.Unturned
 
 				const float maxDistance = 512.0f;
 				const float sqrMaxDistance = maxDistance * maxDistance;
-				if ((player.model.position - camera.transform.position).sqrMagnitude > sqrMaxDistance)
+				if (!hasCameraPosition)
+				{
+					cameraPosition = camera.transform.position;
+					hasCameraPosition = true;
+				}
+
+				Vector3 modelPosition = player.model.position;
+				if ((modelPosition - cameraPosition).sqrMagnitude > sqrMaxDistance)
 				{
 					label.IsVisible = false;
 					continue;
 				}
 
-				Vector3 viewportPosition = camera.WorldToViewportPoint(player.model.position + (Vector3.up * 3));
+				Vector3 viewportPosition = camera.WorldToViewportPoint(modelPosition + (Vector3.up * 3));
 				if (viewportPosition.z <= 0.0f)
 				{
 					// behind camera

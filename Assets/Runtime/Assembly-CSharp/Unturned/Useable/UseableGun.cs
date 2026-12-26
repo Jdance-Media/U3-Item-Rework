@@ -6144,13 +6144,13 @@ namespace SDG.Unturned
 		/// </summary>
 		private float GetInterpolatedAimAlpha()
 		{
-			double deltaTime = Time.timeAsDouble - Time.fixedTimeAsDouble;
-			float timeAlpha = (float) (deltaTime / Time.fixedDeltaTime);
 			if (isAiming)
 			{
 				// aimAccuracy is increasing
 				if (_aimAccuracy < maxAimingAccuracy)
 				{
+					double deltaTime = Time.timeAsDouble - Time.fixedTimeAsDouble;
+					float timeAlpha = (float) (deltaTime / Time.fixedDeltaTime);
 					return 1.0f - MathfEx.Square(1.0f - MathfEx.SmootherStep01((_aimAccuracy * maxAimingAccuracyReciprocal) + (timeAlpha * maxAimingAccuracyReciprocal)));
 				}
 				else
@@ -6163,6 +6163,8 @@ namespace SDG.Unturned
 				// aimAccuracy is decreasing
 				if (_aimAccuracy > 0)
 				{
+					double deltaTime = Time.timeAsDouble - Time.fixedTimeAsDouble;
+					float timeAlpha = (float) (deltaTime / Time.fixedDeltaTime);
 					return 1.0f - MathfEx.Square(1.0f - MathfEx.SmootherStep01((_aimAccuracy * maxAimingAccuracyReciprocal) - (timeAlpha * maxAimingAccuracyReciprocal)));
 				}
 				else
